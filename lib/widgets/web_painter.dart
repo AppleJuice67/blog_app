@@ -11,7 +11,7 @@ class WebPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = color.withOpacity(0.1)
+      ..color = color.withValues(alpha: 0.1)
       ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
 

@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart'; // Added google_fonts for newspaper typography
+import 'theme/app_colors.dart';
 import 'providers/auth_provider.dart';
 import 'providers/post_provider.dart';
 import 'providers/comment_provider.dart';
@@ -14,7 +15,7 @@ Future<void> main() async {
 
   await Supabase.initialize(
     url: 'https://rffcocrodabklbbwazwn.supabase.co',
-    anonKey: 'sb_publishable_jgW8dYxT0HLdHW7NzF3WJA_v8jjxjK7',
+    publishableKey: 'sb_publishable_jgW8dYxT0HLdHW7NzF3WJA_v8jjxjK7',
   );
 
   runApp(
@@ -58,31 +59,29 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
         // SPIDER-MAN & DAILY BUGLE THEME
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFC0392B), // Spidey Red
-          primary: const Color(0xFFC0392B),
-          secondary: const Color(0xFF2980B9), // Spidey Blue
-          surface: const Color(0xFFF4F1EA),   // Newsprint
-          background: const Color(0xFFF4F1EA),
-          onBackground: Colors.black,
-          onSurface: Colors.black,
+          seedColor: AppColors.spideyRed, // Spidey Red
+          primary: AppColors.spideyRed,
+          secondary: AppColors.spideyBlue, // Spidey Blue
+          surface: AppColors.newsprint,   // Newsprint
+          onSurface: AppColors.ink,
         ),
         // NEWSPAPER TYPOGRAPHY
         textTheme: TextTheme(
           displayLarge: GoogleFonts.bebasNeue(
             fontSize: 48,
             fontWeight: FontWeight.bold,
-            color: Colors.black,
+            color: AppColors.ink,
             letterSpacing: 1.2,
           ),
           displayMedium: GoogleFonts.bebasNeue(
             fontSize: 36,
             fontWeight: FontWeight.bold,
-            color: Colors.black,
+            color: AppColors.ink,
           ),
           titleLarge: GoogleFonts.bebasNeue(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Colors.black,
+            color: AppColors.ink,
             letterSpacing: 0.5,
           ),
           bodyLarge: GoogleFonts.playfairDisplay(
@@ -97,47 +96,47 @@ class MyApp extends StatelessWidget {
           ),
         ),
         appBarTheme: AppBarTheme(
-          backgroundColor: const Color(0xFFC0392B), // Spidey Red
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.spideyRed, // Spidey Red
+          foregroundColor: AppColors.paper,
           centerTitle: true,
           elevation: 4, // More elevation for a "heroic" pop
           shadowColor: Colors.black87,
           titleTextStyle: GoogleFonts.bebasNeue(
             fontSize: 24,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: AppColors.paper,
             letterSpacing: 1.0,
           ),
-          iconTheme: const IconThemeData(color: Colors.white),
-          actionsIconTheme: const IconThemeData(color: Colors.white),
+          iconTheme: const IconThemeData(color: AppColors.paper),
+          actionsIconTheme: const IconThemeData(color: AppColors.paper),
         ),
         cardTheme: CardThemeData(
-          color: Colors.white,
+          color: AppColors.paper,
           elevation: 4, // 3D comic effect
-          shadowColor: Colors.black,
+          shadowColor: AppColors.ink,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(4), // Slightly rounded for hero feel
-            side: const BorderSide(color: Colors.black, width: 2),
+            side: const BorderSide(color: AppColors.ink, width: 2),
           ),
           clipBehavior: Clip.antiAlias,
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFC0392B),
-            foregroundColor: Colors.white,
+            backgroundColor: AppColors.spideyRed,
+            foregroundColor: AppColors.paper,
             elevation: 6, // COMIC POP: Strong shadow
-            shadowColor: Colors.black,
+            shadowColor: AppColors.ink,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8), // Heroic curve
-              side: const BorderSide(color: Colors.black, width: 2), // Bold ink outline
+              side: const BorderSide(color: AppColors.ink, width: 2), // Bold ink outline
             ),
             textStyle: GoogleFonts.bebasNeue(fontSize: 18, letterSpacing: 1.5),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.paper,
             textStyle: GoogleFonts.bebasNeue(fontSize: 18, letterSpacing: 1),
           ),
         ),

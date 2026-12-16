@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../constants/story_limits.dart';
 
 class CommentProvider extends ChangeNotifier {
   final supabase = Supabase.instance.client;
   final ImagePicker picker = ImagePicker();
 
   List<Map<String, dynamic>> comments = [];
-  bool isLoading = false; // Add loading state
+  bool isLoading = false;
+  bool isPosting = false;
+  String? errorMessage;
 
   // State for new comment images
   List<XFile> selectedCommentImages = [];
@@ -17,9 +21,21 @@ class CommentProvider extends ChangeNotifier {
   bool isEditing = false;
   List<XFile> selectedEditImages = [];
 
+  /// Resets per-story state when a different story is opened.
+  void reset() {
+    comments = [];
+    selectedCommentImages = [];
+    selectedEditImages = [];
+    editingCommentId = null;
+    isEditing = false;
+    errorMessage = null;
+    isLoading = true;
+  }
+
   // Load comments for a specific post
   Future<void> loadComments(int postId) async {
     isLoading = true;
+    errorMessage = null;
     notifyListeners();
 
     try {
@@ -29,216 +45,195 @@ class CommentProvider extends ChangeNotifier {
           .eq('post_id', postId)
           .order('created_at');
 
-      List<Map<String, dynamic>> loadedComments = [];
+      final rows = data.map((c) => Map<String, dynamic>.from(c)).toList();
+      final userIds = rows
+          .map((c) => c['user_id'])
+          .whereType<String>()
+          .toSet()
+          .toList();
 
-      for (final comment in data) {
-        final profile = await supabase
+      // One query for every author instead of one per comment.
+      final names = <dynamic, String>{};
+      if (userIds.isNotEmpty) {
+        final profiles = await supabase
             .from('profiles')
-            .select('username')
-            .eq('id', comment['user_id'])
-            .maybeSingle();
-
-        comment['username'] = profile?['username'] ?? "Unknown User";
-
-        loadedComments.add(comment);
+            .select('id, username')
+            .inFilter('id', userIds);
+        for (final profile in profiles) {
+          names[profile['id']] =
+              (profile['username'] as String?) ?? 'Unknown User';
+        }
+      }
+      for (final comment in rows) {
+        comment['username'] = names[comment['user_id']] ?? 'Unknown User';
       }
 
-      comments = loadedComments;
+      comments = rows;
     } catch (e) {
       debugPrint('Error loading comments: $e');
+      errorMessage = 'Could not load the comments. Pull to try again.';
     } finally {
       isLoading = false;
       notifyListeners();
     }
   }
 
-  // Pick images for a new comment
+  // ------------------------------------------------------------ image picks
+
+  Future<List<XFile>> _pickLimited() async {
+    final images = await picker.pickMultiImage(
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 80,
+    );
+    final accepted = <XFile>[];
+    for (final image in images.take(kMaxCommentImages)) {
+      if (await image.length() <= kMaxImageBytes) accepted.add(image);
+    }
+    return accepted;
+  }
+
   Future<void> pickCommentImages() async {
-    final images = await picker.pickMultiImage();
+    final images = await _pickLimited();
     if (images.isNotEmpty) {
       selectedCommentImages = images;
       notifyListeners();
     }
   }
 
-  // Upload images to Supabase storage
-  Future<List<String>> uploadCommentImages() async {
-    List<String> imageUrls = [];
-
-    for (final image in selectedCommentImages) {
-      final fileName =
-          '${DateTime.now().millisecondsSinceEpoch}_${image.name}';
-
-      await supabase.storage
-          .from('comment-images')
-          .uploadBinary(
-        fileName,
-        await image.readAsBytes(),
-      );
-
-      final url = supabase.storage
-          .from('comment-images')
-          .getPublicUrl(fileName);
-
-      imageUrls.add(url);
-    }
-
-    return imageUrls;
-  }
-
-  // Add a new comment to a post
-  Future<void> addComment(int postId, String commentText) async {
-    try {
-      final user = supabase.auth.currentUser;
-      if (user == null) return;
-
-      List<String> imageUrls = [];
-
-      if (selectedCommentImages.isNotEmpty) {
-        imageUrls = await uploadCommentImages();
-      }
-
-      final comment = await supabase
-          .from('comments')
-          .insert({
-        'post_id': postId,
-        'user_id': user.id,
-        'comment': commentText,
-      })
-          .select()
-          .single();
-
-      final commentId = comment['id'];
-
-      for (final url in imageUrls) {
-        await supabase
-            .from('comment_images')
-            .insert({
-          'comment_id': commentId,
-          'image_url': url,
-        });
-      }
-
-      selectedCommentImages.clear();
-      await loadComments(postId);
-    } catch (e) {
-      debugPrint('Error adding comment: $e');
-    }
-  }
-
-  // Delete a specific comment and its images
-  Future<void> deleteComment(int commentId, int postId) async {
-    try {
-      // First delete associated images
-      await supabase
-          .from('comment_images')
-          .delete()
-          .eq('comment_id', commentId);
-
-      // Then delete the comment itself
-      await supabase
-          .from('comments')
-          .delete()
-          .eq('id', commentId);
-
-      await loadComments(postId);
-    } catch (e) {
-      debugPrint('Error deleting comment: $e');
-    }
-  }
-
-  // Delete a specific comment image
-  Future<void> deleteCommentImage(int imageId, int postId) async {
-    try {
-      await supabase
-          .from('comment_images')
-          .delete()
-          .eq('id', imageId);
-
-      await loadComments(postId);
-    } catch (e) {
-      debugPrint('Error deleting comment image: $e');
-    }
-  }
-
-  // Set the comment to be edited
-  void setEditingComment(int commentId) {
-    editingCommentId = commentId;
-    isEditing = true;
+  void removeCommentImages() {
+    selectedCommentImages = [];
     notifyListeners();
   }
 
-  // Clear editing state
-  void clearEditState() {
-    editingCommentId = null;
-    isEditing = false;
-    selectedEditImages.clear();
-    notifyListeners();
-  }
-
-  // Pick images for editing a comment
   Future<void> pickEditImages() async {
-    final images = await picker.pickMultiImage();
+    final images = await _pickLimited();
     if (images.isNotEmpty) {
       selectedEditImages = images;
       notifyListeners();
     }
   }
 
-  // Upload images during comment update
-  Future<List<String>> uploadEditImages() async {
-    List<String> imageUrls = [];
-
-    for (final image in selectedEditImages) {
-      final fileName =
-          '${DateTime.now().millisecondsSinceEpoch}_${image.name}';
-
+  Future<List<String>> _upload(List<XFile> files) async {
+    final imageUrls = <String>[];
+    for (final image in files) {
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}_${image.name}';
       await supabase.storage
           .from('comment-images')
-          .uploadBinary(
-        fileName,
-        await image.readAsBytes(),
+          .uploadBinary(fileName, await image.readAsBytes());
+      imageUrls.add(
+        supabase.storage.from('comment-images').getPublicUrl(fileName),
       );
-
-      final imageUrl = supabase.storage
-          .from('comment-images')
-          .getPublicUrl(fileName);
-
-      imageUrls.add(imageUrl);
     }
-
     return imageUrls;
   }
 
-  // Update an existing comment
-  Future<void> updateComment(int postId, String commentText) async {
-    if (editingCommentId == null) return;
+  // --------------------------------------------------------------- mutations
+
+  /// Adds a comment. Returns true on success.
+  Future<bool> addComment(int postId, String commentText) async {
+    final user = supabase.auth.currentUser;
+    if (user == null || isPosting) return false;
+
+    isPosting = true;
+    notifyListeners();
+    try {
+      final imageUrls = await _upload(selectedCommentImages);
+
+      final comment = await supabase
+          .from('comments')
+          .insert({
+            'post_id': postId,
+            'user_id': user.id,
+            'comment': commentText.trim(),
+          })
+          .select()
+          .single();
+
+      if (imageUrls.isNotEmpty) {
+        await supabase.from('comment_images').insert([
+          for (final url in imageUrls)
+            {'comment_id': comment['id'], 'image_url': url},
+        ]);
+      }
+
+      selectedCommentImages = [];
+      await loadComments(postId);
+      return true;
+    } catch (e) {
+      debugPrint('Error adding comment: $e');
+      return false;
+    } finally {
+      isPosting = false;
+      notifyListeners();
+    }
+  }
+
+  /// Deletes a comment and its images. Returns true on success.
+  Future<bool> deleteComment(int commentId, int postId) async {
+    try {
+      await supabase
+          .from('comment_images')
+          .delete()
+          .eq('comment_id', commentId);
+      await supabase.from('comments').delete().eq('id', commentId);
+      await loadComments(postId);
+      return true;
+    } catch (e) {
+      debugPrint('Error deleting comment: $e');
+      return false;
+    }
+  }
+
+  Future<bool> deleteCommentImage(int imageId, int postId) async {
+    try {
+      await supabase.from('comment_images').delete().eq('id', imageId);
+      await loadComments(postId);
+      return true;
+    } catch (e) {
+      debugPrint('Error deleting comment image: $e');
+      return false;
+    }
+  }
+
+  void setEditingComment(int commentId) {
+    editingCommentId = commentId;
+    isEditing = true;
+    selectedEditImages = [];
+    notifyListeners();
+  }
+
+  void clearEditState() {
+    editingCommentId = null;
+    isEditing = false;
+    selectedEditImages = [];
+    notifyListeners();
+  }
+
+  /// Saves the comment being edited. Returns true on success.
+  Future<bool> updateComment(int postId, String commentText) async {
+    if (editingCommentId == null) return false;
 
     try {
-      // Update comment text
       await supabase
           .from('comments')
-          .update({'comment': commentText})
+          .update({'comment': commentText.trim()})
           .eq('id', editingCommentId!);
 
-      // Upload new images if any
       if (selectedEditImages.isNotEmpty) {
-        final imageUrls = await uploadEditImages();
-
-        for (final url in imageUrls) {
-          await supabase
-              .from('comment_images')
-              .insert({
-            'comment_id': editingCommentId!,
-            'image_url': url,
-          });
-        }
+        final imageUrls = await _upload(selectedEditImages);
+        await supabase.from('comment_images').insert([
+          for (final url in imageUrls)
+            {'comment_id': editingCommentId!, 'image_url': url},
+        ]);
       }
 
       clearEditState();
       await loadComments(postId);
+      return true;
     } catch (e) {
       debugPrint('Error updating comment: $e');
+      return false;
     }
   }
 }
