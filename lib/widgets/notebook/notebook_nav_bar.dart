@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../theme/app_theme.dart';
 import '../theme_selector.dart';
@@ -14,7 +13,6 @@ class NotebookNavBar extends StatelessWidget {
     required this.onStories,
     required this.onWriteStory,
     required this.onLogout,
-    this.archiveActive = false,
     super.key,
   });
 
@@ -23,9 +21,6 @@ class NotebookNavBar extends StatelessWidget {
   final VoidCallback onStories;
   final VoidCallback onWriteStory;
   final VoidCallback onLogout;
-
-  /// True on the Archive page, so its link is the highlighted one.
-  final bool archiveActive;
 
   @override
   Widget build(BuildContext context) {
@@ -48,17 +43,7 @@ class NotebookNavBar extends StatelessWidget {
                 const NotebookLogo(),
                 const Spacer(),
                 if (wide) ...[
-                  _NavLink(
-                    label: t.copy.navFeed,
-                    active: !archiveActive,
-                    onTap: onStories,
-                  ),
-                  const SizedBox(width: 36),
-                  _NavLink(
-                    label: 'Archive',
-                    active: archiveActive,
-                    onTap: () => context.go('/archive'),
-                  ),
+                  _NavLink(label: t.copy.navFeed, active: true, onTap: onStories),
                   if (isOwner) ...[
                     const SizedBox(width: 36),
                     _NavLink(label: 'Write a story', onTap: onWriteStory),
@@ -78,10 +63,6 @@ class NotebookNavBar extends StatelessWidget {
                     onSelected: (action) => action(),
                     itemBuilder: (context) => [
                       PopupMenuItem(value: onStories, child: Text(t.copy.navFeed)),
-                      PopupMenuItem(
-                        value: () => context.go('/archive'),
-                        child: const Text('Archive'),
-                      ),
                       if (isOwner)
                         PopupMenuItem(
                           value: onWriteStory,

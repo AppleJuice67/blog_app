@@ -20,7 +20,6 @@ class NotebookStoryView extends StatelessWidget {
     required this.isLoggedIn,
     required this.isOwner,
     required this.onBack,
-    required this.onShare,
     required this.onEdit,
     required this.onDelete,
     required this.onWriteStory,
@@ -34,7 +33,6 @@ class NotebookStoryView extends StatelessWidget {
   final bool isLoggedIn;
   final bool isOwner;
   final VoidCallback onBack;
-  final VoidCallback onShare;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onWriteStory;
@@ -130,7 +128,6 @@ class NotebookStoryView extends StatelessWidget {
                     author: author,
                     meta: [?date, '${readMinutes(content)} min read'].join(' · '),
                     isOwner: isOwner,
-                    onShare: onShare,
                     onEdit: onEdit,
                     onDelete: onDelete,
                   ),
@@ -182,7 +179,6 @@ class _Byline extends StatelessWidget {
     required this.author,
     required this.meta,
     required this.isOwner,
-    required this.onShare,
     required this.onEdit,
     required this.onDelete,
   });
@@ -190,7 +186,6 @@ class _Byline extends StatelessWidget {
   final String author;
   final String meta;
   final bool isOwner;
-  final VoidCallback onShare;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -244,22 +239,6 @@ class _Byline extends StatelessWidget {
           ),
           const SizedBox(width: 4),
         ],
-        OutlinedButton.icon(
-          onPressed: onShare,
-          icon: const Icon(Icons.ios_share, size: 18),
-          label: const Text('Share'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: t.ink,
-            backgroundColor: t.surface,
-            minimumSize: const Size(44, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            side: BorderSide(color: t.hairline),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(t.radiusButton),
-            ),
-            textStyle: t.button,
-          ),
-        ),
       ],
     );
 

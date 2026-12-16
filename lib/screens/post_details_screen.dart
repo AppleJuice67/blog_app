@@ -179,7 +179,6 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
               isLoggedIn: auth.isLoggedIn,
               isOwner: auth.isOwner,
               onBack: _goBack,
-              onShare: () => _shareStory(post),
               onEdit: () => _editStory(post),
               onDelete: _deleteStory,
               onWriteStory: () => context.push('/create-post'),
