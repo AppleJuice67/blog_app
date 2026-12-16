@@ -44,6 +44,8 @@ class OwnerActions extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             icon: Icon(Icons.edit, size: 16, color: context.t.ink),
             onPressed: () async {
+              final extras = await context.read<PostProvider>().editorExtras(id);
+              if (!context.mounted) return;
               await Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -52,7 +54,8 @@ class OwnerActions extends StatelessWidget {
                     title: title,
                     subtitle: subtitle,
                     content: content,
-                    imageUrl: imageUrl,
+                    images: extras.images,
+                    isPinned: extras.isPinned,
                     category: category,
                     allowReactions: allowReactions,
                   ),

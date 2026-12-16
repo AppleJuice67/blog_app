@@ -107,6 +107,7 @@ class PostProvider extends ChangeNotifier {
       final page = fetched.take(pageSize).toList();
 
       await _decorate(page);
+      await _placePinned(page);
       posts = page;
     } catch (e) {
       lastError = e;
@@ -114,6 +115,29 @@ class PostProvider extends ChangeNotifier {
     } finally {
       isLoading = false;
       notifyListeners();
+    }
+  }
+
+  /// Puts the pinned story first on the front page of an unfiltered feed and
+  /// keeps it out of later pages. Does nothing when no story is pinned, or
+  /// when the `is_pinned` column has not been added to the database yet.
+  Future<void> _placePinned(List<Map<String, dynamic>> page) async {
+    if (categoryFilter != null || searchQuery.isNotEmpty) return;
+    try {
+      final row = await _db
+          .from('posts')
+          .select()
+          .eq('is_pinned', true)
+          .maybeSingle();
+      if (row == null) return;
+      final pinned = Map<String, dynamic>.from(row);
+      page.removeWhere((p) => p['id'] == pinned['id']);
+      if (currentPage == 0) {
+        await _decorate([pinned]);
+        page.insert(0, pinned);
+      }
+    } catch (_) {
+      // Column not there yet: the feed simply has no pinned story.
     }
   }
 
@@ -161,7 +185,8 @@ class PostProvider extends ChangeNotifier {
     final imagesFuture = _db
         .from('post_images')
         .select('post_id, image_url')
-        .inFilter('post_id', ids);
+        .inFilter('post_id', ids)
+        .order('id', ascending: true);
 
     final profilesFuture = userIds.isEmpty
         ? Future.value(<dynamic>[])
@@ -199,6 +224,37 @@ class PostProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// What the editor needs besides the story text: its photos in cover
+  /// order, and whether it is pinned (false if the column does not exist).
+  Future<({List<Map<String, dynamic>> images, bool isPinned})> editorExtras(
+    int id,
+  ) async {
+    final rows = await _db
+        .from('post_images')
+        .select('id, image_url')
+        .eq('post_id', id)
+        .order('id', ascending: true);
+    var pinned = false;
+    try {
+      final row = await _db
+          .from('posts')
+          .select('is_pinned')
+          .eq('id', id)
+          .maybeSingle();
+      pinned = row?['is_pinned'] == true;
+    } catch (_) {}
+    return (
+      images: [
+        for (final r in rows) {'id': r['id'], 'url': r['image_url'] as String},
+      ],
+      isPinned: pinned,
+    );
+  }
+
+  /// Only one story can be pinned at a time.
+  Future<void> _unpinAll() =>
+      _db.from('posts').update({'is_pinned': false}).eq('is_pinned', true);
+
   Future<void> createPost({
     required String title,
     required String subtitle,
@@ -206,11 +262,14 @@ class PostProvider extends ChangeNotifier {
     required List<String> imageUrls,
     String? category,
     bool allowReactions = true,
+    bool isPinned = false,
   }) async {
     final user = _db.auth.currentUser;
     if (user == null) {
       throw const AuthException('Please sign in to publish a story.');
     }
+
+    if (isPinned) await _unpinAll();
 
     final post = await _db
         .from('posts')
@@ -221,6 +280,7 @@ class PostProvider extends ChangeNotifier {
           'user_id': user.id,
           'category': category,
           'allow_reactions': allowReactions,
+          if (isPinned) 'is_pinned': true,
         })
         .select()
         .single();
@@ -246,7 +306,14 @@ class PostProvider extends ChangeNotifier {
     required String content,
     String? category,
     bool allowReactions = true,
+
+    /// null leaves the pin as it is; true/false pins or unpins this story.
+    bool? isPinned,
+    List<String> addImageUrls = const [],
+    List<int> removeImageIds = const [],
   }) async {
+    if (isPinned == true) await _unpinAll();
+
     await _db
         .from('posts')
         .update({
@@ -255,8 +322,22 @@ class PostProvider extends ChangeNotifier {
           'content': content.trim(),
           'category': category,
           'allow_reactions': allowReactions,
+          if (isPinned != null) 'is_pinned': isPinned,
         })
         .eq('id', id);
+
+    if (removeImageIds.isNotEmpty) {
+      await _db
+          .from('post_images')
+          .delete()
+          .eq('post_id', id)
+          .inFilter('id', removeImageIds);
+    }
+    if (addImageUrls.isNotEmpty) {
+      await _db.from('post_images').insert([
+        for (final url in addImageUrls) {'post_id': id, 'image_url': url},
+      ]);
+    }
 
     try {
       await fetchPosts();

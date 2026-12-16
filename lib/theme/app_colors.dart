@@ -6,6 +6,9 @@ class AppColors {
 
   static const Color spideyRed = Color(0xFFC0392B);
   static const Color spideyBlue = Color(0xFF2980B9);
+
+  /// Darker blue for text links: 4.8:1 on the Bugle paper (spideyBlue is 3.8:1).
+  static const Color linkBlue = Color(0xFF1F6FA3);
   static const Color newsprint = Color(0xFFF4F1EA);
   static const Color ink = Colors.black;
   static const Color inkSoft = Color(0xDE000000);

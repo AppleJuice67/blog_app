@@ -40,6 +40,7 @@ enum _LoadState { loading, ready, notFound, error }
 
 class _PostDetailsScreenState extends State<PostDetailsScreen> {
   List<String> imageUrls = [];
+  List<Map<String, dynamic>> imageRows = [];
   final ScrollController scrollController = ScrollController();
   _LoadState _state = _LoadState.loading;
 
@@ -74,10 +75,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       final data = await Supabase.instance.client
           .from('post_images')
           .select()
-          .eq('post_id', widget.postId);
+          .eq('post_id', widget.postId)
+          .order('id', ascending: true);
       if (!mounted) return;
       setState(() {
         imageUrls = data.map<String>((e) => e['image_url'] as String).toList();
+        imageRows = [
+          for (final e in data)
+            {'id': e['id'], 'url': e['image_url'] as String},
+        ];
         _state = _LoadState.ready;
       });
       // Related stories come from the feed; make sure it has something.
@@ -179,7 +185,6 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
               isLoggedIn: auth.isLoggedIn,
               isOwner: auth.isOwner,
               onBack: _goBack,
-              onShare: () => _shareStory(post),
               onEdit: () => _editStory(post),
               onDelete: _deleteStory,
               onWriteStory: () => context.push('/create-post'),
@@ -310,8 +315,9 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           title: post['title'] as String?,
           subtitle: post['subtitle'] as String?,
           content: post['content'] as String?,
-          imageUrl: imageUrls.isEmpty ? null : imageUrls.first,
+          images: imageRows,
           category: post['category'] as String?,
+          isPinned: (post['is_pinned'] as bool?) ?? false,
           allowReactions: (post['allow_reactions'] as bool?) ?? true,
         ),
       ),

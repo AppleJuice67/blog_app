@@ -51,10 +51,7 @@ void main() {
           expect(contrast(t.ink, bg), greaterThanOrEqualTo(4.5), reason: 'ink');
           expect(contrast(t.inkSoft, bg), greaterThanOrEqualTo(4.5));
           expect(contrast(t.muted, bg), greaterThanOrEqualTo(4.5), reason: 'muted');
-          // Known exception, awaiting a decision: Bugle's original blue link
-          // colour is 3.8:1 on newsprint and 4.3:1 on white.
-          final linkMin = t.isBugle ? 3.0 : 4.5;
-          expect(contrast(t.link, bg), greaterThanOrEqualTo(linkMin), reason: 'link');
+          expect(contrast(t.link, bg), greaterThanOrEqualTo(4.5), reason: 'link');
         }
         expect(contrast(Colors.white, t.accent), greaterThanOrEqualTo(4.5),
             reason: 'white text on the accent colour');

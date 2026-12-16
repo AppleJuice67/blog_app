@@ -23,9 +23,11 @@ class CreatePostScreen extends StatefulWidget {
   final String? title;
   final String? subtitle;
   final String? content;
-  final String? imageUrl;
+  /// Photos already on the story when editing: `{id, url}` in cover order.
+  final List<Map<String, dynamic>> images;
   final String? category;
   final bool allowReactions;
+  final bool isPinned;
 
   const CreatePostScreen({
     super.key,
@@ -33,9 +35,10 @@ class CreatePostScreen extends StatefulWidget {
     this.title,
     this.subtitle,
     this.content,
-    this.imageUrl,
+    this.images = const [],
     this.category,
     this.allowReactions = true,
+    this.isPinned = false,
   });
 
   @override
@@ -54,10 +57,17 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   bool isSaving = false;
   String? selectedCategory;
   bool allowReactions = true;
+  bool isPinned = false;
+
+  /// Photos already on the story, minus any the author removed.
+  List<Map<String, dynamic>> existingImages = [];
+  final List<int> removedImageIds = [];
 
   @override
   void initState() {
     super.initState();
+    isPinned = widget.isPinned;
+    existingImages = [...widget.images];
     selectedCategory = widget.category;
     allowReactions = widget.allowReactions;
     titleController.text = widget.title ?? '';
@@ -94,18 +104,25 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Future<void> pickImages() async {
+    final room = kMaxPostImages - existingImages.length;
+    if (room <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Remove a photo first to add another.')),
+      );
+      return;
+    }
     final pickedImages = await picker.pickMultiImage(
       maxWidth: 1600,
       maxHeight: 1600,
       imageQuality: 80,
-      limit: kMaxPostImages,
+      limit: room,
     );
     if (!mounted || pickedImages.isEmpty) return;
 
-    final images = pickedImages.take(kMaxPostImages).toList();
-    if (pickedImages.length > kMaxPostImages) {
+    final images = pickedImages.take(room).toList();
+    if (pickedImages.length > room) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Only the first 3 images were added.')),
+        SnackBar(content: Text('Only the first $room images were added.')),
       );
     }
 
@@ -190,6 +207,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           imageUrls: imageUrls,
           category: selectedCategory,
           allowReactions: allowReactions,
+          isPinned: isPinned,
         );
         if (!mounted) return;
       } else {
@@ -200,6 +218,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           content: contentController.text,
           category: selectedCategory,
           allowReactions: allowReactions,
+          isPinned: isPinned == widget.isPinned ? null : isPinned,
+          addImageUrls: imageUrls,
+          removeImageIds: removedImageIds,
         );
         if (!mounted) return;
       }
@@ -287,7 +308,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                           imageBytes: selectedImageBytes.isNotEmpty
                               ? selectedImageBytes.first
                               : null,
-                          imageUrl: widget.imageUrl,
+                          imageUrl: existingImages.isEmpty
+                              ? null
+                              : existingImages.first['url'] as String?,
                         ),
                       ],
                     ),
@@ -572,16 +595,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const BugleEyebrow('COVER IMAGE'),
-        if (widget.id == null) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Up to 3 images, resized automatically.',
-            style: context.t.caption,
-          ),
-        ],
+        const SizedBox(height: 4),
+        Text(
+          'Up to 3 images, resized automatically.',
+          style: context.t.caption,
+        ),
         const SizedBox(height: 12),
         if (widget.id != null)
-          _buildExistingCover()
+          _buildEditImages()
         else if (selectedImageBytes.isEmpty)
           _buildEmptyCover()
         else
@@ -645,6 +666,24 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
   }
 
+  /// Makes the photo at [index] the cover: it is shown first on the story
+  /// and in the feed. The other photos keep their order.
+  void _makeCover(int index) {
+    if (index <= 0 || index >= selectedImages.length) return;
+    setState(() {
+      selectedImages = [
+        selectedImages[index],
+        ...selectedImages.sublist(0, index),
+        ...selectedImages.sublist(index + 1),
+      ];
+      selectedImageBytes = [
+        selectedImageBytes[index],
+        ...selectedImageBytes.sublist(0, index),
+        ...selectedImageBytes.sublist(index + 1),
+      ];
+    });
+  }
+
   Widget _buildSelectedCover() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,23 +718,74 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         ),
         if (selectedImageBytes.length > 1) ...[
           const SizedBox(height: 12),
+          Text(
+            'Tap a photo to make it the cover (shown first).',
+            style: context.t.caption,
+          ),
+          const SizedBox(height: 8),
           SizedBox(
-            height: 72,
+            height: 84,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: selectedImageBytes.length,
               separatorBuilder: (context, index) => const SizedBox(width: 8),
-              itemBuilder: (context, index) => Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  border: Border.all(color: context.t.ink, width: 1.5),
-                ),
-                child: Image.memory(
-                  selectedImageBytes[index],
-                  fit: BoxFit.cover,
-                ),
-              ),
+              itemBuilder: (context, index) {
+                final isCover = index == 0;
+                final nb = context.t.isNotebook;
+                return Semantics(
+                  button: true,
+                  selected: isCover,
+                  label: isCover
+                      ? 'Photo ${index + 1}, current cover'
+                      : 'Photo ${index + 1}, make it the cover',
+                  child: InkWell(
+                    onTap: isCover ? null : () => _makeCover(index),
+                    borderRadius: BorderRadius.circular(nb ? 12 : 0),
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(nb ? 12 : 0),
+                        border: Border.all(
+                          color: isCover
+                              ? (nb ? context.t.accent : context.t.link)
+                              : (nb ? context.t.hairline : context.t.ink),
+                          width: isCover ? 3 : 1.5,
+                        ),
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.memory(
+                            selectedImageBytes[index],
+                            fit: BoxFit.cover,
+                          ),
+                          if (isCover)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                color: nb ? context.t.accent : context.t.link,
+                                child: const Text(
+                                  'COVER',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -703,34 +793,137 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
   }
 
-  Widget _buildExistingCover() {
-    final imageUrl = widget.imageUrl;
-    if (imageUrl == null || imageUrl.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: _plainBox(),
-        child: Text(
-          "Images can't be changed while editing yet.",
-          style: context.t.caption,
-        ),
+  /// Photos when editing a story: the ones already saved, plus any new
+  /// ones. The first is the cover; remove it to promote the next one.
+  Widget _buildEditImages() {
+    final t = context.t;
+    final nb = t.isNotebook;
+    final total = existingImages.length + selectedImageBytes.length;
+
+    Widget thumb({
+      required Widget image,
+      required bool isCover,
+      required String label,
+      required VoidCallback onRemove,
+    }) {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 96,
+            height: 96,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(nb ? 12 : 0),
+              border: Border.all(
+                color: isCover
+                    ? (nb ? t.accent : t.link)
+                    : (nb ? t.hairline : t.ink),
+                width: isCover ? 3 : 1.5,
+              ),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                image,
+                if (isCover)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      color: nb ? t.accent : t.link,
+                      child: const Text(
+                        'COVER',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: -6,
+            right: -6,
+            child: Semantics(
+              button: true,
+              label: label,
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: onRemove,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: t.ink,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: t.surface, width: 2),
+                  ),
+                  child: const Icon(Icons.close, size: 16, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     }
+
+    var position = 0;
+    final tiles = <Widget>[
+      for (final img in existingImages)
+        thumb(
+          image: Image.network(img['url'] as String, fit: BoxFit.cover),
+          isCover: position++ == 0,
+          label: 'Remove photo $position',
+          onRemove: () => setState(() {
+            existingImages.remove(img);
+            removedImageIds.add(img['id'] as int);
+          }),
+        ),
+      for (var i = 0; i < selectedImageBytes.length; i++)
+        thumb(
+          image: Image.memory(selectedImageBytes[i], fit: BoxFit.cover),
+          isCover: position++ == 0,
+          label: 'Remove new photo ${i + 1}',
+          onRemove: () => setState(() {
+            selectedImages.removeAt(i);
+            selectedImageBytes.removeAt(i);
+          }),
+        ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _coverFrame(
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Image.network(imageUrl, fit: BoxFit.cover),
+        if (tiles.isEmpty)
+          _buildEmptyCover()
+        else ...[
+          Wrap(spacing: 14, runSpacing: 14, children: tiles),
+          const SizedBox(height: 12),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(
+                '$total of $kMaxPostImages photos. The first one is the cover.',
+                style: t.caption,
+              ),
+              if (total < kMaxPostImages)
+                BugleButton(
+                  label: 'Add photos',
+                  variant: BugleButtonVariant.text,
+                  onPressed: pickImages,
+                ),
+            ],
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          "Images can't be changed while editing yet.",
-          style: context.t.caption,
-        ),
+        ],
       ],
     );
   }
@@ -794,9 +987,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Widget _buildSettings() {
-    final hasCover = widget.id != null
-        ? (widget.imageUrl?.isNotEmpty ?? false)
-        : selectedImageBytes.isNotEmpty;
+    final hasCover =
+        existingImages.isNotEmpty || selectedImageBytes.isNotEmpty;
 
     final nb = context.t.isNotebook;
     return Container(
@@ -856,6 +1048,21 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 selectedCategory = category;
               });
             },
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: isPinned,
+            activeThumbColor: nb ? context.t.accent : context.t.link,
+            onChanged: (value) => setState(() => isPinned = value),
+            title: Text(
+              'Pin to the top of the home page',
+              style: context.t.body.copyWith(fontSize: 14),
+            ),
+            subtitle: Text(
+              'Only one story can be pinned.',
+              style: context.t.caption,
+            ),
           ),
           const SizedBox(height: 16),
           BuglePublishChecklist(

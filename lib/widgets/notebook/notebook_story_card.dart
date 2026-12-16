@@ -289,7 +289,8 @@ class NotebookFeaturedCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                t.copy.featuredLabel.toUpperCase(),
+                (post['is_pinned'] == true ? 'Pinned' : t.copy.featuredLabel)
+                    .toUpperCase(),
                 style: t.eyebrow.copyWith(letterSpacing: 0.06 * 12),
               ),
             ),
