@@ -11,19 +11,23 @@ class WebPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = color.withOpacity(0.1)
+      ..color = color.withValues(alpha: 0.1)
       ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
 
     // Origin point for the web (top right corner)
-    final center = Offset(size.width, 0); 
-    
+    final center = Offset(size.width, 0);
+
     // Draw radial lines (the "spokes" of the web)
     for (double i = 0; i < 90; i += 15) {
       double radians = (i + 90) * math.pi / 180;
       canvas.drawLine(
         center,
-        center + Offset(math.cos(radians) * size.width * 1.5, math.sin(radians) * size.width * 1.5),
+        center +
+            Offset(
+              math.cos(radians) * size.width * 1.5,
+              math.sin(radians) * size.width * 1.5,
+            ),
         paint,
       );
     }

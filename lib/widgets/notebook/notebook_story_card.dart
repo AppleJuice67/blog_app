@@ -1,0 +1,369 @@
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../theme/app_theme.dart';
+import '../../utils/read_time.dart';
+import '../../utils/server_time.dart';
+import '../owner_actions.dart';
+
+/// Opens a story, handing the feed row to the details screen so it can paint
+/// immediately while the full story loads.
+void openStory(BuildContext context, Map<String, dynamic> post) {
+  context.push('/post/${post['id']}', extra: Map<String, dynamic>.from(post));
+}
+
+String _meta(Map<String, dynamic> post) {
+  final created = post['created_at'] as String?;
+  final date = created == null
+      ? null
+      : DateFormat('MMM d, yyyy').format(parseServerTime(created));
+  final minutes = readMinutes((post['content'] as String?) ?? '');
+  return [?date, '$minutes min read'].join(' · ');
+}
+
+/// Cover picture, or a soft gradient when the story has none.
+class NotebookCover extends StatelessWidget {
+  const NotebookCover({
+    required this.imageUrl,
+    required this.seed,
+    required this.radius,
+    this.height,
+    this.aspectRatio,
+    super.key,
+  });
+
+  final String? imageUrl;
+  final int seed;
+  final double radius;
+  final double? height;
+  final double? aspectRatio;
+
+  static const _hues = [228.0, 24.0, 160.0, 330.0, 45.0, 280.0];
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = _hues[seed.abs() % _hues.length];
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            HSLColor.fromAHSL(1, hue, 0.42, 0.84).toColor(),
+            HSLColor.fromAHSL(1, hue + 8, 0.38, 0.70).toColor(),
+          ],
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          Icons.photo_outlined,
+          size: 28,
+          color: HSLColor.fromAHSL(1, hue, 0.30, 0.30).toColor(),
+        ),
+      ),
+    );
+
+    final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
+    // The gradient sits underneath, so there is never an empty box while the
+    // picture loads or if it fails.
+    Widget child = hasImage
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              placeholder,
+              Image.network(
+                imageUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ],
+          )
+        : placeholder;
+
+    child = ClipRRect(borderRadius: BorderRadius.circular(radius), child: child);
+    if (aspectRatio != null) {
+      return AspectRatio(aspectRatio: aspectRatio!, child: child);
+    }
+    return SizedBox(height: height, width: double.infinity, child: child);
+  }
+}
+
+/// Wraps a card in the Notebook surface: hairline border, soft shadow, and a
+/// 2px lift on hover (skipped when the system asks for reduced motion).
+class _CardShell extends StatefulWidget {
+  const _CardShell({
+    required this.radius,
+    required this.semanticLabel,
+    required this.onTap,
+    required this.child,
+  });
+
+  final double radius;
+  final String semanticLabel;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_CardShell> createState() => _CardShellState();
+}
+
+class _CardShellState extends State<_CardShell> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final lift = _hover && !reduce ? -2.0 : 0.0;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        transform: Matrix4.translationValues(0, lerpDouble(0, lift, 1)!, 0),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(widget.radius),
+          border: Border.all(color: t.hairline),
+          boxShadow: t.cardShadow,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(widget.radius),
+          clipBehavior: Clip.antiAlias,
+          child: Semantics(
+            button: true,
+            label: widget.semanticLabel,
+            child: InkWell(onTap: widget.onTap, child: widget.child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OwnerRow extends StatelessWidget {
+  const _OwnerRow({required this.post, required this.onRefresh});
+
+  final Map<String, dynamic> post;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return OwnerActions(
+      id: post['id'] as int,
+      title: (post['title'] as String?) ?? '',
+      subtitle: (post['subtitle'] as String?) ?? '',
+      content: (post['content'] as String?) ?? '',
+      imageUrl: post['image_url'] as String?,
+      category: post['category'] as String?,
+      allowReactions: (post['allow_reactions'] as bool?) ?? true,
+      onRefresh: onRefresh,
+    );
+  }
+}
+
+String? _category(Map<String, dynamic> post) {
+  final c = (post['category'] as String?)?.trim();
+  return c == null || c.isEmpty ? null : c;
+}
+
+/// One story in the 3-column grid.
+class NotebookStoryCard extends StatelessWidget {
+  const NotebookStoryCard({required this.post, required this.onRefresh, super.key});
+
+  final Map<String, dynamic> post;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final category = _category(post);
+    final title = (post['title'] as String?) ?? '';
+    final subtitle = (post['subtitle'] as String?) ?? '';
+
+    return _CardShell(
+      radius: t.radiusCard,
+      semanticLabel: 'Read story: $title',
+      onTap: () => openStory(context, post),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+            child: NotebookCover(
+              imageUrl: post['image_url'] as String?,
+              seed: post['id'] as int,
+              radius: 12,
+              height: narrow ? 180 : 200,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (category != null) ...[
+                  Text(category.toUpperCase(), style: t.eyebrow),
+                  const SizedBox(height: 8),
+                ],
+                Text(
+                  title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.headline.copyWith(
+                    fontSize: narrow ? 22 : 24,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.01 * 24,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    subtitle,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.body.copyWith(fontSize: 15, color: t.muted),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(_meta(post), style: t.caption),
+                _OwnerRow(post: post, onRefresh: onRefresh),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The large story at the top of the first page.
+class NotebookFeaturedCard extends StatelessWidget {
+  const NotebookFeaturedCard({
+    required this.post,
+    required this.onRefresh,
+    super.key,
+  });
+
+  final Map<String, dynamic> post;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final category = _category(post);
+    final title = (post['title'] as String?) ?? '';
+    final subtitle = (post['subtitle'] as String?) ?? '';
+
+    final cover = NotebookCover(
+      imageUrl: post['image_url'] as String?,
+      seed: post['id'] as int,
+      radius: 16,
+      aspectRatio: wide ? null : 16 / 10,
+      height: wide ? 380 : null,
+    );
+
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: t.accentSoft,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                (post['is_pinned'] == true ? 'Pinned' : t.copy.featuredLabel)
+                    .toUpperCase(),
+                style: t.eyebrow.copyWith(letterSpacing: 0.06 * 12),
+              ),
+            ),
+            if (category != null) Text(category.toUpperCase(), style: t.eyebrow),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          title,
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+          style: t.headline.copyWith(
+            fontSize: wide ? 44 : 30,
+            height: 1.1,
+            letterSpacing: -0.02 * 44,
+          ),
+        ),
+        if (subtitle.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(
+            subtitle,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: t.body.copyWith(fontSize: wide ? 18 : 16, color: t.muted),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Text(_meta(post), style: t.caption),
+        const SizedBox(height: 18),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(t.copy.storyCta, style: t.button.copyWith(color: t.link)),
+            const SizedBox(width: 8),
+            Icon(Icons.arrow_forward, size: 16, color: t.link),
+          ],
+        ),
+        _OwnerRow(post: post, onRefresh: onRefresh),
+      ],
+    );
+
+    return _CardShell(
+      radius: t.radiusFeatured,
+      semanticLabel: 'Read story: $title',
+      onTap: () => openStory(context, post),
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  flex: 115,
+                  child: Padding(padding: const EdgeInsets.all(14), child: cover),
+                ),
+                Expanded(
+                  flex: 100,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 40),
+                    child: text,
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(padding: const EdgeInsets.all(10), child: cover),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 10, 22, 26),
+                  child: text,
+                ),
+              ],
+            ),
+    );
+  }
+}

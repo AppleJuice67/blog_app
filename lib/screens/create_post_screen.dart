@@ -1,17 +1,33 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../constants/story_categories.dart';
+import '../constants/story_limits.dart';
 import '../providers/post_provider.dart';
-
-
+import '../widgets/bugle/bugle_button.dart';
+import '../widgets/bugle/bugle_eyebrow.dart';
+import '../widgets/bugle/bugle_publish_checklist.dart';
+import '../widgets/bugle/bugle_story_preview.dart';
+import '../widgets/bugle/bugle_text_field.dart';
+import '../widgets/bugle/bugle_web_divider.dart';
+import '../widgets/web_painter.dart';
+import '../theme/app_theme.dart';
 
 class CreatePostScreen extends StatefulWidget {
   final int? id;
   final String? title;
   final String? subtitle;
   final String? content;
-  final String? imageUrl;
+  /// Photos already on the story when editing: `{id, url}` in cover order.
+  final List<Map<String, dynamic>> images;
+  final String? category;
+  final bool allowReactions;
+  final bool isPinned;
 
   const CreatePostScreen({
     super.key,
@@ -19,56 +35,142 @@ class CreatePostScreen extends StatefulWidget {
     this.title,
     this.subtitle,
     this.content,
-    this.imageUrl,
+    this.images = const [],
+    this.category,
+    this.allowReactions = true,
+    this.isPinned = false,
   });
 
   @override
-  State<CreatePostScreen> createState() => _CreatePostScreenState(  );
-
+  State<CreatePostScreen> createState() => _CreatePostScreenState();
 }
 
 class _CreatePostScreenState extends State<CreatePostScreen> {
-
+  final _formKey = GlobalKey<FormState>();
   final titleController = TextEditingController();
   final subtitleController = TextEditingController();
   final contentController = TextEditingController();
-
   final ImagePicker picker = ImagePicker();
 
   List<XFile> selectedImages = [];
+  List<Uint8List> selectedImageBytes = [];
+  bool isSaving = false;
+  String? selectedCategory;
+  bool allowReactions = true;
+  bool isPinned = false;
+
+  /// Photos already on the story, minus any the author removed.
+  List<Map<String, dynamic>> existingImages = [];
+  final List<int> removedImageIds = [];
 
   @override
   void initState() {
     super.initState();
-
+    isPinned = widget.isPinned;
+    existingImages = [...widget.images];
+    selectedCategory = widget.category;
+    allowReactions = widget.allowReactions;
     titleController.text = widget.title ?? '';
     subtitleController.text = widget.subtitle ?? '';
     contentController.text = widget.content ?? '';
+    titleController.addListener(_onChecklistChanged);
+    subtitleController.addListener(_onChecklistChanged);
+    contentController.addListener(_onChecklistChanged);
+  }
+
+  @override
+  void dispose() {
+    titleController.removeListener(_onChecklistChanged);
+    subtitleController.removeListener(_onChecklistChanged);
+    contentController.removeListener(_onChecklistChanged);
+    titleController.dispose();
+    subtitleController.dispose();
+    contentController.dispose();
+    super.dispose();
+  }
+
+  /// Leaves the editor. Falls back to the front page when opened directly
+  /// (e.g. after a browser refresh) and there is nothing to pop back to.
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
+  }
+
+  void _onChecklistChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> pickImages() async {
-    final List<XFile> images = await picker.pickMultiImage();
-
-    if (images.isNotEmpty) {
-      setState(() {
-        selectedImages = images;
-      });
+    final room = kMaxPostImages - existingImages.length;
+    if (room <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Remove a photo first to add another.')),
+      );
+      return;
     }
+    final pickedImages = await picker.pickMultiImage(
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 80,
+      limit: room,
+    );
+    if (!mounted || pickedImages.isEmpty) return;
+
+    final images = pickedImages.take(room).toList();
+    if (pickedImages.length > room) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Only the first $room images were added.')),
+      );
+    }
+
+    final imageBytes = await Future.wait(
+      images.map((image) => image.readAsBytes()),
+    );
+    if (!mounted) return;
+
+    final acceptedImages = <XFile>[];
+    final acceptedImageBytes = <Uint8List>[];
+    var skippedLargeImage = false;
+    for (var index = 0; index < images.length; index++) {
+      if (imageBytes[index].length > kMaxImageBytes) {
+        skippedLargeImage = true;
+      } else {
+        acceptedImages.add(images[index]);
+        acceptedImageBytes.add(imageBytes[index]);
+      }
+    }
+
+    if (skippedLargeImage) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('That image is too large (max 5 MB).')),
+      );
+    }
+
+    setState(() {
+      selectedImages = acceptedImages;
+      selectedImageBytes = acceptedImageBytes;
+    });
+  }
+
+  void _removeSelectedImages() {
+    setState(() {
+      selectedImages = [];
+      selectedImageBytes = [];
+    });
   }
 
   Future<List<String>> uploadImages() async {
     List<String> imageUrls = [];
 
     for (final image in selectedImages) {
-      final fileName =
-          '${DateTime.now().millisecondsSinceEpoch}_${image.name}';
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}_${image.name}';
 
       await Supabase.instance.client.storage
           .from('post-images')
-          .uploadBinary(
-        fileName,
-        await image.readAsBytes(),
-      );
+          .uploadBinary(fileName, await image.readAsBytes());
 
       final imageUrl = Supabase.instance.client.storage
           .from('post-images')
@@ -80,104 +182,911 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return imageUrls;
   }
 
+  Future<void> _savePost() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      isSaving = true;
+    });
+
+    var shouldPop = false;
+    try {
+      List<String> imageUrls = [];
+      if (selectedImages.isNotEmpty) {
+        imageUrls = await uploadImages();
+        if (!mounted) return;
+      }
+
+      final postProvider = context.read<PostProvider>();
+      if (widget.id == null) {
+        await postProvider.createPost(
+          title: titleController.text,
+          subtitle: subtitleController.text,
+          content: contentController.text,
+          imageUrls: imageUrls,
+          category: selectedCategory,
+          allowReactions: allowReactions,
+          isPinned: isPinned,
+        );
+        if (!mounted) return;
+      } else {
+        await postProvider.updatePost(
+          id: widget.id!,
+          title: titleController.text,
+          subtitle: subtitleController.text,
+          content: contentController.text,
+          category: selectedCategory,
+          allowReactions: allowReactions,
+          isPinned: isPinned == widget.isPinned ? null : isPinned,
+          addImageUrls: imageUrls,
+          removeImageIds: removedImageIds,
+        );
+        if (!mounted) return;
+      }
+
+      messenger.showSnackBar(const SnackBar(content: Text('Story saved.')));
+      shouldPop = true;
+    } catch (error, stackTrace) {
+      debugPrint('Could not save story: $error\n$stackTrace');
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Could not save your story. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSaving = false;
+        });
+      }
+    }
+
+    if (shouldPop && mounted) {
+      _leave();
+    }
+  }
+
+  void _showPreview() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final maxHeight = MediaQuery.sizeOf(dialogContext).height * 0.88;
+        return Dialog(
+          backgroundColor: context.t.surface,
+          shape: context.t.isNotebook
+              ? RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(context.t.radiusFeatured),
+                )
+              : null,
+          clipBehavior: Clip.antiAlias,
+          insetPadding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 900, maxHeight: maxHeight),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.t.isNotebook ? 'Story preview' : 'STORY PREVIEW',
+                          style: context.t.headline,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        style: TextButton.styleFrom(
+                          foregroundColor: context.t.ink,
+                        ),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  color: context.t.isNotebook ? context.t.hairline : context.t.ink,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (selectedCategory != null &&
+                            selectedCategory!.isNotEmpty) ...[
+                          BugleEyebrow(selectedCategory!.toUpperCase()),
+                          const SizedBox(height: 12),
+                        ],
+                        BugleStoryPreview(
+                          title: titleController.text,
+                          subtitle: subtitleController.text,
+                          content: contentController.text,
+                          imageBytes: selectedImageBytes.isNotEmpty
+                              ? selectedImageBytes.first
+                              : null,
+                          imageUrl: existingImages.isEmpty
+                              ? null
+                              : existingImages.first['url'] as String?,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final compactHeader = MediaQuery.sizeOf(context).width < 560;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create Post'),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-
-            ElevatedButton.icon(
-              onPressed: pickImages,
-              icon: const Icon(Icons.image),
-              label: const Text('Add Image'),
+      backgroundColor: context.t.background,
+      appBar: _buildTopBar(compactHeader),
+      body: SingleChildScrollView(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: context.t.isNotebook ? 1344 : 1100,
             ),
+            child: Padding(
+              padding: EdgeInsets.all(
+                context.t.isNotebook && !compactHeader ? 40 : 24,
+              ),
+              child: Form(
+                key: _formKey,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth >= 900) {
+                      if (context.t.isNotebook) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: _buildEditor()),
+                            const SizedBox(width: 40),
+                            SizedBox(
+                              width: 360,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildSettings(),
+                                  const SizedBox(height: 20),
+                                  _buildMiniPreview(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 65, child: _buildEditor()),
+                          const SizedBox(width: 24),
+                          Expanded(flex: 35, child: _buildSettings()),
+                        ],
+                      );
+                    }
 
-            if (selectedImages.isNotEmpty)
-              SizedBox(
-                height: 120,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: selectedImages.length,
-                  itemBuilder: (context, index) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Image.network(
-                        selectedImages[index].path,
-                        width: 120,
-                        fit: BoxFit.cover,
-                      ),
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildEditor(),
+                        const SizedBox(height: 24),
+                        _buildSettings(),
+                        if (context.t.isNotebook) ...[
+                          const SizedBox(height: 20),
+                          _buildMiniPreview(),
+                        ],
+                      ],
                     );
                   },
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-            const SizedBox(height: 16),
+  PreferredSizeWidget _buildNotebookTopBar(bool compact) {
+    final t = context.t;
+    final isNew = widget.id == null;
 
-            TextField(
-              controller: titleController,
-              decoration: const InputDecoration(
-                labelText: 'Title',
+    final back = TextButton.icon(
+      onPressed: _leave,
+      icon: const Icon(Icons.chevron_left, size: 22),
+      label: const Text('Stories'),
+      style: TextButton.styleFrom(
+        foregroundColor: t.muted,
+        minimumSize: const Size(44, 44),
+        textStyle: t.caption.copyWith(fontWeight: FontWeight.w500),
+      ),
+    );
+    final title = Text(
+      isNew ? 'New story' : 'Edit story',
+      style: t.button.copyWith(fontSize: 15),
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        BugleButton(
+          label: 'Preview',
+          variant: BugleButtonVariant.secondary,
+          onPressed: _showPreview,
+        ),
+        const SizedBox(width: 10),
+        BugleButton(
+          label: isNew ? 'Publish' : 'Save changes',
+          isLoading: isSaving,
+          onPressed: isSaving ? null : _savePost,
+        ),
+      ],
+    );
+
+    return PreferredSize(
+      preferredSize: Size.fromHeight(compact ? 120 : 72),
+      child: Container(
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(bottom: BorderSide(color: t.hairline)),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1440),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 48),
+                child: compact
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Row(children: [back, const SizedBox(width: 8), title]),
+                          Align(alignment: Alignment.centerRight, child: actions),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          back,
+                          const SizedBox(width: 16),
+                          title,
+                          const Spacer(),
+                          actions,
+                        ],
+                      ),
               ),
             ),
-            const SizedBox(height: 16),
+          ),
+        ),
+      ),
+    );
+  }
 
-            TextField(
-              controller: subtitleController,
-              decoration: const InputDecoration(
-                labelText: 'Subtitle',
+  PreferredSizeWidget _buildTopBar(bool compact) {
+    if (context.t.isNotebook) return _buildNotebookTopBar(compact);
+    final height = compact ? 112.0 : 76.0;
+    final actionLabel = widget.id == null ? 'Publish' : 'Save changes';
+    final sectionLabel = widget.id == null ? 'WRITE A STORY' : 'EDIT STORY';
+
+    Widget publishButton() => BugleButton(
+      label: actionLabel,
+      isLoading: isSaving,
+      onPressed: isSaving ? null : _savePost,
+    );
+
+    return PreferredSize(
+      preferredSize: Size.fromHeight(height),
+      child: Container(
+        decoration: BoxDecoration(
+          color: context.t.surface,
+          border: Border(bottom: BorderSide(color: context.t.ink, width: 3)),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ClipRect(
+                child: CustomPaint(painter: WebPainter(color: Colors.black12)),
               ),
             ),
-            const SizedBox(height: 16),
-
-            TextField(
-              controller: contentController,
-              decoration: const InputDecoration(
-                labelText: 'Content',
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: compact
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              children: [
+                                _backButton(),
+                                const Spacer(),
+                                BugleEyebrow(sectionLabel),
+                              ],
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: publishButton(),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            _backButton(),
+                            const SizedBox(width: 12),
+                            BugleEyebrow(sectionLabel),
+                            const Spacer(),
+                            publishButton(),
+                          ],
+                        ),
+                ),
               ),
-              maxLines: 5,
-            ),
-
-            const SizedBox(height: 20),
-
-            ElevatedButton(
-              onPressed: () async {
-
-                List<String> imageUrls = [];
-
-                if (selectedImages.isNotEmpty) {
-                  imageUrls = await uploadImages();
-                }
-
-                if (widget.id == null) {
-
-                  await context.read<PostProvider>().createPost(
-                    title: titleController.text,
-                    subtitle: subtitleController.text,
-                    content: contentController.text,
-                    imageUrls: imageUrls,
-                  );
-
-                } else {
-
-                  await context.read<PostProvider>().updatePost(
-                    id: widget.id!,
-                    title: titleController.text,
-                    subtitle: subtitleController.text,
-                    content: contentController.text,
-                  );
-                }
-
-                Navigator.pop(context);
-              },
-              child: const Text('Save Post'),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _backButton() {
+    return TextButton(
+      onPressed: () => _leave(),
+      style: TextButton.styleFrom(foregroundColor: context.t.ink),
+      child: const Text('← Back to the edition'),
+    );
+  }
+
+  Widget _buildEditor() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BugleTextField(
+          controller: titleController,
+          label: 'TITLE',
+          hint: 'Add a clear title',
+          inputStyle: context.t.isNotebook
+              ? context.t.headline.copyWith(height: 1.25)
+              : null,
+          textInputAction: TextInputAction.next,
+          validator: (value) => value == null || value.trim().isEmpty
+              ? 'Add a clear title'
+              : null,
+        ),
+        const SizedBox(height: 20),
+        BugleTextField(
+          controller: subtitleController,
+          label: 'SUBTITLE',
+          hint: 'A small sentence with a surprisingly big story.',
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: 20),
+        BugleTextField(
+          controller: contentController,
+          label: context.t.isNotebook ? 'STORY' : 'BODY',
+          hint: context.t.isNotebook
+              ? 'Start writing...'
+              : 'Every city has a story...',
+          inputStyle: context.t.isNotebook
+              ? context.t.bodyLarge.copyWith(fontSize: 18)
+              : null,
+          minLines: 12,
+          maxLines: 100,
+          validator: (value) =>
+              value == null || value.trim().isEmpty ? 'Write your story' : null,
+        ),
+        const SizedBox(height: 28),
+        _buildCoverImageBlock(),
+      ],
+    );
+  }
+
+  Widget _buildCoverImageBlock() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const BugleEyebrow('COVER IMAGE'),
+        const SizedBox(height: 4),
+        Text(
+          'Up to 3 images, resized automatically.',
+          style: context.t.caption,
+        ),
+        const SizedBox(height: 12),
+        if (widget.id != null)
+          _buildEditImages()
+        else if (selectedImageBytes.isEmpty)
+          _buildEmptyCover()
+        else
+          _buildSelectedCover(),
+      ],
+    );
+  }
+
+  /// Frame around a cover picture: hard shadow in Bugle, soft card in Notebook.
+  Widget _coverFrame(Widget child) {
+    final t = context.t;
+    if (t.isNotebook) {
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: t.cardShadow,
+        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(16), child: child),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: t.ink, width: 2),
+        boxShadow: [BoxShadow(color: t.ink, offset: const Offset(4, 4))],
+      ),
+      child: child,
+    );
+  }
+
+  BoxDecoration _plainBox() {
+    final t = context.t;
+    return t.isNotebook
+        ? BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: t.fieldBorder, width: 2),
+          )
+        : BoxDecoration(
+            color: t.surface,
+            border: Border.all(color: t.ink, width: 2),
+          );
+  }
+
+  Widget _buildEmptyCover() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: _plainBox(),
+      child: Column(
+        children: [
+          Icon(Icons.image_outlined, size: 40, color: context.t.ink),
+          const SizedBox(height: 12),
+          BugleButton(
+            label: 'Choose a cover image',
+            variant: BugleButtonVariant.secondary,
+            icon: Icons.add_photo_alternate_outlined,
+            onPressed: pickImages,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Makes the photo at [index] the cover: it is shown first on the story
+  /// and in the feed. The other photos keep their order.
+  void _makeCover(int index) {
+    if (index <= 0 || index >= selectedImages.length) return;
+    setState(() {
+      selectedImages = [
+        selectedImages[index],
+        ...selectedImages.sublist(0, index),
+        ...selectedImages.sublist(index + 1),
+      ];
+      selectedImageBytes = [
+        selectedImageBytes[index],
+        ...selectedImageBytes.sublist(0, index),
+        ...selectedImageBytes.sublist(index + 1),
+      ];
+    });
+  }
+
+  Widget _buildSelectedCover() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _coverFrame(
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Image.memory(selectedImageBytes.first, fit: BoxFit.cover),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            Text(
+              '${selectedImageBytes.length} image${selectedImageBytes.length == 1 ? '' : 's'} selected',
+              style: context.t.caption,
+            ),
+            BugleButton(
+              label: 'Change image',
+              variant: BugleButtonVariant.text,
+              onPressed: pickImages,
+            ),
+            BugleButton(
+              label: 'Remove',
+              variant: BugleButtonVariant.text,
+              onPressed: _removeSelectedImages,
+            ),
+          ],
+        ),
+        if (selectedImageBytes.length > 1) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Tap a photo to make it the cover (shown first).',
+            style: context.t.caption,
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 84,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: selectedImageBytes.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final isCover = index == 0;
+                final nb = context.t.isNotebook;
+                return Semantics(
+                  button: true,
+                  selected: isCover,
+                  label: isCover
+                      ? 'Photo ${index + 1}, current cover'
+                      : 'Photo ${index + 1}, make it the cover',
+                  child: InkWell(
+                    onTap: isCover ? null : () => _makeCover(index),
+                    borderRadius: BorderRadius.circular(nb ? 12 : 0),
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(nb ? 12 : 0),
+                        border: Border.all(
+                          color: isCover
+                              ? (nb ? context.t.accent : context.t.link)
+                              : (nb ? context.t.hairline : context.t.ink),
+                          width: isCover ? 3 : 1.5,
+                        ),
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.memory(
+                            selectedImageBytes[index],
+                            fit: BoxFit.cover,
+                          ),
+                          if (isCover)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                color: nb ? context.t.accent : context.t.link,
+                                child: const Text(
+                                  'COVER',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Photos when editing a story: the ones already saved, plus any new
+  /// ones. The first is the cover; remove it to promote the next one.
+  Widget _buildEditImages() {
+    final t = context.t;
+    final nb = t.isNotebook;
+    final total = existingImages.length + selectedImageBytes.length;
+
+    Widget thumb({
+      required Widget image,
+      required bool isCover,
+      required String label,
+      required VoidCallback onRemove,
+    }) {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 96,
+            height: 96,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(nb ? 12 : 0),
+              border: Border.all(
+                color: isCover
+                    ? (nb ? t.accent : t.link)
+                    : (nb ? t.hairline : t.ink),
+                width: isCover ? 3 : 1.5,
+              ),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                image,
+                if (isCover)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      color: nb ? t.accent : t.link,
+                      child: const Text(
+                        'COVER',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: -6,
+            right: -6,
+            child: Semantics(
+              button: true,
+              label: label,
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: onRemove,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: t.ink,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: t.surface, width: 2),
+                  ),
+                  child: const Icon(Icons.close, size: 16, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    var position = 0;
+    final tiles = <Widget>[
+      for (final img in existingImages)
+        thumb(
+          image: Image.network(img['url'] as String, fit: BoxFit.cover),
+          isCover: position++ == 0,
+          label: 'Remove photo $position',
+          onRemove: () => setState(() {
+            existingImages.remove(img);
+            removedImageIds.add(img['id'] as int);
+          }),
+        ),
+      for (var i = 0; i < selectedImageBytes.length; i++)
+        thumb(
+          image: Image.memory(selectedImageBytes[i], fit: BoxFit.cover),
+          isCover: position++ == 0,
+          label: 'Remove new photo ${i + 1}',
+          onRemove: () => setState(() {
+            selectedImages.removeAt(i);
+            selectedImageBytes.removeAt(i);
+          }),
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (tiles.isEmpty)
+          _buildEmptyCover()
+        else ...[
+          Wrap(spacing: 14, runSpacing: 14, children: tiles),
+          const SizedBox(height: 12),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(
+                '$total of $kMaxPostImages photos. The first one is the cover.',
+                style: t.caption,
+              ),
+              if (total < kMaxPostImages)
+                BugleButton(
+                  label: 'Add photos',
+                  variant: BugleButtonVariant.text,
+                  onPressed: pickImages,
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  int get _wordCount => contentController.text
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .length;
+
+  /// Small live preview of how the story will look in the feed (Notebook).
+  Widget _buildMiniPreview() {
+    final t = context.t;
+    final title = titleController.text.trim();
+    final subtitle = subtitleController.text.trim();
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(t.radiusCard),
+        border: Border.all(color: t.hairline),
+        boxShadow: t.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'PREVIEW',
+            style: t.eyebrow.copyWith(
+              color: t.muted,
+              fontSize: 13,
+              letterSpacing: 0.06 * 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (selectedCategory != null)
+            Text(selectedCategory!.toUpperCase(), style: t.eyebrow),
+          const SizedBox(height: 6),
+          Text(
+            title.isEmpty ? 'Your title appears here' : title,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: t.headline.copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
+              color: title.isEmpty ? t.muted : t.ink,
+            ),
+          ),
+          if (subtitle.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: t.body.copyWith(fontSize: 14, color: t.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettings() {
+    final hasCover =
+        existingImages.isNotEmpty || selectedImageBytes.isNotEmpty;
+
+    final nb = context.t.isNotebook;
+    return Container(
+      padding: EdgeInsets.all(nb ? 22 : 20),
+      decoration: nb
+          ? BoxDecoration(
+              color: context.t.surface,
+              borderRadius: BorderRadius.circular(context.t.radiusCard),
+              border: Border.all(color: context.t.hairline),
+              boxShadow: context.t.cardShadow,
+            )
+          : BoxDecoration(
+              color: context.t.surface,
+              border: Border.all(color: context.t.ink, width: 2),
+              boxShadow: [
+                BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
+              ],
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!nb) ...[
+            const BugleEyebrow('STORY SETTINGS'),
+            const SizedBox(height: 12),
+            const BugleWebDivider(),
+            const SizedBox(height: 16),
+          ],
+          Text(
+            'CATEGORY',
+            style: nb
+                ? context.t.eyebrow.copyWith(
+                    color: context.t.muted,
+                    fontSize: 13,
+                    letterSpacing: 0.06 * 13,
+                  )
+                : context.t.eyebrow.copyWith(color: context.t.ink),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String?>(
+            initialValue: selectedCategory,
+            hint: const Text('No category'),
+            decoration: appFieldDecoration(context),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('No category'),
+              ),
+              ...kStoryCategories.map(
+                (category) => DropdownMenuItem<String?>(
+                  value: category,
+                  child: Text(category),
+                ),
+              ),
+            ],
+            onChanged: (category) {
+              setState(() {
+                selectedCategory = category;
+              });
+            },
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: isPinned,
+            activeThumbColor: nb ? context.t.accent : context.t.link,
+            onChanged: (value) => setState(() => isPinned = value),
+            title: Text(
+              'Pin to the top of the home page',
+              style: context.t.body.copyWith(fontSize: 14),
+            ),
+            subtitle: Text(
+              'Only one story can be pinned.',
+              style: context.t.caption,
+            ),
+          ),
+          const SizedBox(height: 16),
+          BuglePublishChecklist(
+            hasTitle: titleController.text.trim().isNotEmpty,
+            hasCoverImage: hasCover,
+            hasStory: contentController.text.trim().isNotEmpty,
+            hasSubtitle: subtitleController.text.trim().isNotEmpty,
+            hasCategory: selectedCategory != null,
+            hasLongStory: _wordCount >= 150,
+          ),
+          if (!nb) ...[
+            const SizedBox(height: 20),
+            BugleButton(
+              label: 'Preview your story',
+              variant: BugleButtonVariant.secondary,
+              onPressed: _showPreview,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Your perspective matters. Make it a good read.',
+              style: context.t.caption,
+            ),
+          ],
+        ],
       ),
     );
   }
