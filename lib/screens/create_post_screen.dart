@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -77,6 +78,16 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     subtitleController.dispose();
     contentController.dispose();
     super.dispose();
+  }
+
+  /// Leaves the editor. Falls back to the front page when opened directly
+  /// (e.g. after a browser refresh) and there is nothing to pop back to.
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
   }
 
   void _onChecklistChanged() {
@@ -213,7 +224,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
 
     if (shouldPop && mounted) {
-      Navigator.pop(context);
+      _leave();
     }
   }
 
@@ -395,7 +406,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   Widget _backButton() {
     return TextButton(
-      onPressed: () => Navigator.of(context).pop(),
+      onPressed: () => _leave(),
       style: TextButton.styleFrom(foregroundColor: AppColors.ink),
       child: const Text('← Back to the edition'),
     );

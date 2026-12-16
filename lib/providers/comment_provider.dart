@@ -43,7 +43,7 @@ class CommentProvider extends ChangeNotifier {
           .from('comments')
           .select('*, comment_images(*)')
           .eq('post_id', postId)
-          .order('created_at');
+          .order('created_at', ascending: false); // newest letters first
 
       final rows = data.map((c) => Map<String, dynamic>.from(c)).toList();
       final userIds = rows

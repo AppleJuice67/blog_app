@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/server_time.dart';
 
 /// Shows a few other stories readers can continue with.
 class BugleRelatedStories extends StatelessWidget {
@@ -21,7 +22,7 @@ class BugleRelatedStories extends StatelessWidget {
     if (stories.isEmpty) return const SizedBox.shrink();
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Keep your curiosity going', style: AppTextStyles.headline),
         const SizedBox(height: 16),
@@ -77,7 +78,7 @@ class BugleRelatedStories extends StatelessWidget {
     final username = post['username'] ?? 'Unknown User';
     final createdAt = post['created_at'];
     if (createdAt == null) return username.toString();
-    final date = DateFormat('MMM dd, yyyy').format(DateTime.parse(createdAt));
+    final date = DateFormat('MMM dd, yyyy').format(parseServerTime(createdAt));
     return '$username · $date';
   }
 }

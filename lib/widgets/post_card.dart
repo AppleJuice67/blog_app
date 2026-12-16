@@ -10,6 +10,7 @@ import '../screens/create_post_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/read_time.dart';
+import '../utils/server_time.dart';
 import 'bugle/bugle_eyebrow.dart';
 import 'pixel_spidey_icon.dart';
 
@@ -58,7 +59,7 @@ class PostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = createdAt != null
-        ? DateFormat('MMM dd, yyyy').format(DateTime.parse(createdAt!).toLocal())
+        ? DateFormat('MMM dd, yyyy').format(parseServerTime(createdAt!))
         : 'LATEST';
     final titleText = Text(
       title,

@@ -14,6 +14,7 @@ import '../providers/post_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/read_time.dart';
+import '../utils/server_time.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_footer.dart';
@@ -210,9 +211,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     _buildComments(commentProvider, currentUser),
                     if (relatedPosts.isNotEmpty) ...[
                       const SizedBox(height: 32),
-                      BugleRelatedStories(
-                        posts: relatedPosts,
-                        onTap: _openRelatedStory,
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: BugleRelatedStories(
+                            posts: relatedPosts,
+                            onTap: _openRelatedStory,
+                          ),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 32),
@@ -361,9 +367,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(kIsWeb ? 'Story link copied.' : 'Story copied.'),
-      ),
+      SnackBar(content: Text(kIsWeb ? 'Story link copied.' : 'Story copied.')),
     );
   }
 
@@ -371,7 +375,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final createdAt = post['created_at'] as String?;
     final date = createdAt == null
         ? null
-        : DateFormat('MMMM dd, yyyy').format(DateTime.parse(createdAt).toLocal());
+        : DateFormat('MMMM dd, yyyy').format(parseServerTime(createdAt));
     final content = (post['content'] as String?) ?? '';
     final username = post['username'] as String?;
     final category = (post['category'] as String?)?.trim();
@@ -526,12 +530,16 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         constraints: const BoxConstraints(maxWidth: 720),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
-          child: SelectableText(
-            (post['content'] as String?) ?? '',
-            style: AppTextStyles.bodyLarge.copyWith(
-              fontSize: 18,
-              height: 1.7,
-              color: AppColors.ink,
+          child: SizedBox(
+            width: double.infinity,
+            child: SelectableText(
+              (post['content'] as String?) ?? '',
+              textAlign: TextAlign.start,
+              style: AppTextStyles.bodyLarge.copyWith(
+                fontSize: 18,
+                height: 1.7,
+                color: AppColors.ink,
+              ),
             ),
           ),
         ),
@@ -618,60 +626,90 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
   Widget _buildComments(CommentProvider provider, User? currentUser) {
     final comments = provider.comments;
-    return Container(
-      margin: const EdgeInsets.only(top: 32),
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-      decoration: const BoxDecoration(
-        color: AppColors.paper,
-        border: Border(top: BorderSide(color: AppColors.ink, width: 2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'CITIZEN FEEDBACK (${comments.length})',
-            style: AppTextStyles.headline.copyWith(fontSize: 32),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Container(
+          margin: const EdgeInsets.only(top: 32),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+          decoration: const BoxDecoration(
+            color: AppColors.paper,
+            border: Border(top: BorderSide(color: AppColors.ink, width: 3)),
           ),
-          const SizedBox(height: 8),
-          const BugleWebDivider(),
-          const SizedBox(height: 16),
-          if (provider.isLoading && comments.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.spideyRed),
-              ),
-            )
-          else if (provider.errorMessage != null && comments.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Column(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Text(provider.errorMessage!, style: AppTextStyles.body),
-                  const SizedBox(height: 8),
-                  BugleButton(
-                    label: 'Retry',
-                    variant: BugleButtonVariant.secondary,
-                    onPressed: () => provider.loadComments(widget.postId),
+                  Expanded(
+                    child: Text(
+                      'LETTERS TO THE EDITOR',
+                      style: AppTextStyles.headline.copyWith(fontSize: 30),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 2,
+                    ),
+                    color: AppColors.ink,
+                    child: Text(
+                      '${comments.length}',
+                      style: AppTextStyles.button.copyWith(
+                        color: AppColors.paper,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            )
-          else if (comments.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                currentUser == null
-                    ? 'No comments yet. Sign in to be the first.'
-                    : 'No comments yet. Be the first to weigh in.',
-                style: AppTextStyles.body,
-              ),
-            )
-          else
-            ...comments.map(
-              (comment) => _buildCommentItem(comment, provider, currentUser),
-            ),
-        ],
+              const SizedBox(height: 8),
+              const BugleWebDivider(),
+              const SizedBox(height: 8),
+              if (provider.isLoading && comments.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.spideyRed,
+                    ),
+                  ),
+                )
+              else if (provider.errorMessage != null && comments.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Column(
+                    children: [
+                      Text(provider.errorMessage!, style: AppTextStyles.body),
+                      const SizedBox(height: 8),
+                      BugleButton(
+                        label: 'Retry',
+                        variant: BugleButtonVariant.secondary,
+                        onPressed: () => provider.loadComments(widget.postId),
+                      ),
+                    ],
+                  ),
+                )
+              else if (comments.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    currentUser == null
+                        ? 'No comments yet. Sign in to be the first.'
+                        : 'No comments yet. Be the first to weigh in.',
+                    style: AppTextStyles.body,
+                  ),
+                )
+              else
+                ...comments.map(
+                  (comment) =>
+                      _buildCommentItem(comment, provider, currentUser),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -690,118 +728,184 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         .map<String>((image) => image['image_url'] as String)
         .toList();
 
+    final username = (comment['username'] ?? 'Unknown User').toString();
+    final createdAt = comment['created_at'] as String?;
+    final when = createdAt == null ? '' : timeAgo(parseServerTime(createdAt));
+
+    // A letter, not a form: avatar + name + age, then the text at a
+    // comfortable reading size, with a light rule between letters.
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 1.5),
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.hairline)),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: BugleEyebrow(
-                  (comment['username'] ?? 'Unknown User').toString(),
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isAuthor ? AppColors.spideyRed : AppColors.ink,
+              border: Border.all(color: AppColors.ink, width: 1.5),
+            ),
+            child: Text(
+              username.isEmpty ? '?' : username.characters.first.toUpperCase(),
+              style: AppTextStyles.headline.copyWith(
+                color: AppColors.paper,
+                fontSize: 22,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: _commentBody(
+              comment: comment,
+              provider: provider,
+              username: username,
+              when: when,
+              isAuthor: isAuthor,
+              isEditing: isEditing,
+              commentImages: commentImages,
+              allCommentUrls: allCommentUrls,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _commentBody({
+    required Map<String, dynamic> comment,
+    required CommentProvider provider,
+    required String username,
+    required String when,
+    required bool isAuthor,
+    required bool isEditing,
+    required List<dynamic> commentImages,
+    required List<String> allCommentUrls,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(
+              username.toUpperCase(),
+              style: AppTextStyles.headline.copyWith(
+                fontSize: 18,
+                letterSpacing: 1,
+              ),
+            ),
+            if (isAuthor)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                color: AppColors.spideyRed,
+                child: Text(
+                  'YOU',
+                  style: AppTextStyles.eyebrow.copyWith(
+                    color: AppColors.paper,
+                    fontSize: 11,
+                  ),
                 ),
               ),
-              Text(
-                comment['created_at'] != null
-                    ? DateFormat('MMM dd, hh:mm a').format(
-                        DateTime.parse(comment['created_at']).toLocal(),
-                      )
-                    : '',
-                style: AppTextStyles.caption,
-              ),
-            ],
+            Text('· $when', style: AppTextStyles.caption),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (isEditing)
+          _buildEditCommentField(comment, provider)
+        else
+          SelectableText(
+            comment['comment'] ?? '',
+            style: AppTextStyles.body.copyWith(
+              fontSize: 17,
+              height: 1.55,
+              color: AppColors.ink,
+            ),
           ),
-          const SizedBox(height: 8),
-          const Divider(color: AppColors.hairline),
-          const SizedBox(height: 8),
-          if (isEditing)
-            _buildEditCommentField(comment, provider)
-          else
-            SelectableText(comment['comment'] ?? '', style: AppTextStyles.body),
-          if (commentImages.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: SizedBox(
-                height: 100,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: commentImages.length,
-                  itemBuilder: (context, index) {
-                    final image = commentImages[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: GestureDetector(
-                        onTap: () => _showFullScreenImage(
-                          context,
-                          allCommentUrls,
-                          index,
-                          'comment_${comment['id']}_image',
-                        ),
-                        child: Hero(
-                          tag: 'comment_${comment['id']}_image_$index',
-                          child: Container(
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: AppColors.ink,
-                                width: 1,
-                              ),
-                            ),
-                            child: Image.network(
-                              image['image_url'],
-                              width: 100,
-                              height: 100,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Container(
-                                    width: 100,
-                                    height: 100,
-                                    color: Colors.grey.shade200,
-                                    child: const Icon(Icons.broken_image),
-                                  ),
-                            ),
+        if (commentImages.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: SizedBox(
+              height: 100,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: commentImages.length,
+                itemBuilder: (context, index) {
+                  final image = commentImages[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () => _showFullScreenImage(
+                        context,
+                        allCommentUrls,
+                        index,
+                        'comment_${comment['id']}_image',
+                      ),
+                      child: Hero(
+                        tag: 'comment_${comment['id']}_image_$index',
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: AppColors.ink, width: 1),
+                          ),
+                          child: Image.network(
+                            image['image_url'],
+                            width: 100,
+                            height: 100,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                                  width: 100,
+                                  height: 100,
+                                  color: Colors.grey.shade200,
+                                  child: const Icon(Icons.broken_image),
+                                ),
                           ),
                         ),
                       ),
-                    );
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        if (isAuthor && !isEditing)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    provider.setEditingComment(comment['id']);
+                    _editController.text = comment['comment'] ?? '';
                   },
+                  icon: const Icon(Icons.edit_outlined, size: 14),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.mutedText,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.only(right: 12),
+                    minimumSize: const Size(0, 28),
+                  ),
+                  label: const Text('EDIT'),
                 ),
-              ),
-            ),
-          if (isAuthor && !isEditing)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                children: [
-                  TextButton(
-                    onPressed: () {
-                      provider.setEditingComment(comment['id']);
-                      _editController.text = comment['comment'] ?? '';
-                    },
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.spideyBlue,
-                    ),
-                    child: const Text('EDIT'),
+                TextButton.icon(
+                  onPressed: () => _showDeleteConfirm(comment['id'], provider),
+                  icon: const Icon(Icons.delete_outline, size: 14),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.spideyRed,
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(0, 28),
                   ),
-                  TextButton(
-                    onPressed: () =>
-                        _showDeleteConfirm(comment['id'], provider),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.spideyRed,
-                    ),
-                    child: const Text('DELETE'),
-                  ),
-                ],
-              ),
+                  label: const Text('DELETE'),
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 

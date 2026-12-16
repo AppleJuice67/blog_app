@@ -215,7 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildBackButton(BuildContext context) {
     return TextButton.icon(
-      onPressed: () => Navigator.pop(context),
+      onPressed: () => context.canPop() ? context.pop() : context.go('/'),
       icon: const Icon(Icons.arrow_back, size: 18),
       label: const Text('Back to the edition'),
       style: TextButton.styleFrom(
