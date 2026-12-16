@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 
 /// A labeled text field styled for The Daily Bugle.
 class BugleTextField extends StatefulWidget {
@@ -55,7 +54,7 @@ class _BugleTextFieldState extends State<BugleTextField> {
       children: [
         Text(
           widget.label.toUpperCase(),
-          style: AppTextStyles.eyebrow.copyWith(color: AppColors.ink),
+          style: context.t.eyebrow.copyWith(color: context.t.ink),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -70,30 +69,30 @@ class _BugleTextFieldState extends State<BugleTextField> {
           decoration: InputDecoration(
             hintText: widget.hint,
             filled: true,
-            fillColor: AppColors.paper,
+            fillColor: context.t.surface,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
               vertical: 14,
             ),
-            border: const OutlineInputBorder(
+            border: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(6)),
-              borderSide: BorderSide(color: AppColors.ink, width: 1.5),
+              borderSide: BorderSide(color: context.t.ink, width: 1.5),
             ),
-            enabledBorder: const OutlineInputBorder(
+            enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(6)),
-              borderSide: BorderSide(color: AppColors.ink, width: 1.5),
+              borderSide: BorderSide(color: context.t.ink, width: 1.5),
             ),
-            focusedBorder: const OutlineInputBorder(
+            focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(6)),
-              borderSide: BorderSide(color: AppColors.spideyBlue, width: 2),
+              borderSide: BorderSide(color: context.t.link, width: 2),
             ),
-            errorBorder: const OutlineInputBorder(
+            errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(6)),
-              borderSide: BorderSide(color: AppColors.spideyRed, width: 1.5),
+              borderSide: BorderSide(color: context.t.accent, width: 1.5),
             ),
-            focusedErrorBorder: const OutlineInputBorder(
+            focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(6)),
-              borderSide: BorderSide(color: AppColors.spideyRed, width: 2),
+              borderSide: BorderSide(color: context.t.accent, width: 2),
             ),
             suffixIcon: widget.obscure
                 ? IconButton(
@@ -112,7 +111,7 @@ class _BugleTextFieldState extends State<BugleTextField> {
         ),
         if (helperText != null) ...[
           const SizedBox(height: 8),
-          Text(helperText, style: AppTextStyles.caption),
+          Text(helperText, style: context.t.caption),
         ],
       ],
     );

@@ -1,0 +1,510 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'app_colors.dart';
+import 'app_text_styles.dart';
+
+/// Identifies one of the two visual themes.
+enum AppThemeId {
+  bugle,
+  notebook;
+
+  /// Safe lookup for a stored value; unknown values fall back to Bugle.
+  static AppThemeId fromName(String? name) {
+    for (final id in AppThemeId.values) {
+      if (id.name == name) return id;
+    }
+    return AppThemeId.bugle;
+  }
+}
+
+/// Every visual decision in one place. Widgets read tokens from here
+/// (`context.t.ink`) and never hard-code a theme's values.
+///
+/// Two instances exist: [AppTheme.bugle] (the original newspaper look,
+/// unchanged) and [AppTheme.notebook] (clean and modern).
+@immutable
+class AppTheme extends ThemeExtension<AppTheme> {
+  const AppTheme({
+    required this.id,
+    required this.background,
+    required this.surface,
+    required this.ink,
+    required this.inkSoft,
+    required this.muted,
+    required this.accent,
+    required this.accentDark,
+    required this.link,
+    required this.accentSoft,
+    required this.warm,
+    required this.hairline,
+    required this.fieldBorder,
+    required this.success,
+    required this.error,
+    required this.errorBackground,
+    required this.viewerBackground,
+    required this.display,
+    required this.headline,
+    required this.eyebrow,
+    required this.bodyLarge,
+    required this.body,
+    required this.caption,
+    required this.button,
+    required this.borderWidth,
+    required this.borderColor,
+    required this.radiusButton,
+    required this.radiusCard,
+    required this.radiusFeatured,
+    required this.radiusChip,
+    required this.cardShadow,
+    required this.copy,
+  });
+
+  final AppThemeId id;
+
+  // ---- Colors
+  final Color background;
+  final Color surface;
+  final Color ink;
+
+  /// Slightly softer ink used for running text.
+  final Color inkSoft;
+  final Color muted;
+
+  /// Brand colour: primary buttons, selected states.
+  final Color accent;
+  final Color accentDark;
+
+  /// Colour of text links and "read more" calls to action.
+  final Color link;
+  final Color accentSoft;
+
+  /// Rare secondary accent.
+  final Color warm;
+  final Color hairline;
+  final Color fieldBorder;
+  final Color success;
+  final Color error;
+  final Color errorBackground;
+  final Color viewerBackground;
+
+  // ---- Type
+  final TextStyle display;
+  final TextStyle headline;
+  final TextStyle eyebrow;
+  final TextStyle bodyLarge;
+  final TextStyle body;
+  final TextStyle caption;
+  final TextStyle button;
+
+  // ---- Shape
+  final double borderWidth;
+  final Color borderColor;
+  final double radiusButton;
+  final double radiusCard;
+  final double radiusFeatured;
+  final double radiusChip;
+  final List<BoxShadow> cardShadow;
+
+  // ---- Wording
+  final AppCopy copy;
+
+  bool get isBugle => id == AppThemeId.bugle;
+  bool get isNotebook => id == AppThemeId.notebook;
+
+  /// The original Daily Bugle look. Values come from [AppColors] and
+  /// [AppTextStyles], so nothing changes visually.
+  static final AppTheme bugle = AppTheme(
+    id: AppThemeId.bugle,
+    background: AppColors.newsprint,
+    surface: AppColors.paper,
+    ink: AppColors.ink,
+    inkSoft: AppColors.inkSoft,
+    muted: AppColors.mutedText,
+    accent: AppColors.spideyRed,
+    accentDark: AppColors.spideyRedDark,
+    link: AppColors.spideyBlue,
+    accentSoft: const Color(0xFFF6E3E0),
+    warm: AppColors.spideyBlue,
+    hairline: AppColors.hairline,
+    fieldBorder: AppColors.ink,
+    success: const Color(0xFF1B7F4B),
+    error: AppColors.spideyRedDark,
+    errorBackground: const Color(0xFFFCEAE8),
+    viewerBackground: AppColors.ink,
+    display: AppTextStyles.display,
+    headline: AppTextStyles.headline,
+    eyebrow: AppTextStyles.eyebrow,
+    bodyLarge: AppTextStyles.bodyLarge,
+    body: AppTextStyles.body,
+    caption: AppTextStyles.caption,
+    button: AppTextStyles.button,
+    borderWidth: 2,
+    borderColor: AppColors.ink,
+    radiusButton: 8,
+    radiusCard: 0,
+    radiusFeatured: 0,
+    radiusChip: 0,
+    cardShadow: const [BoxShadow(color: AppColors.ink, offset: Offset(4, 4))],
+    copy: AppCopy.bugle,
+  );
+
+  /// The clean, modern "Notebook" look.
+  static final AppTheme notebook = _buildNotebook();
+
+  static AppTheme _buildNotebook() {
+    const ink = Color(0xFF15171C);
+    const muted = Color(0xFF5B6270);
+    const accent = Color(0xFF3A4BDB);
+
+    TextStyle serif(double size, FontWeight weight, {double? height, double? spacing}) =>
+        GoogleFonts.sourceSerif4(
+          fontSize: size,
+          fontWeight: weight,
+          height: height,
+          letterSpacing: spacing,
+          color: ink,
+        );
+    TextStyle sans(double size, FontWeight weight, {double? height, double? spacing, Color color = ink}) =>
+        GoogleFonts.inter(
+          fontSize: size,
+          fontWeight: weight,
+          height: height,
+          letterSpacing: spacing,
+          color: color,
+        );
+
+    return AppTheme(
+      id: AppThemeId.notebook,
+      background: const Color(0xFFFAF9F6),
+      surface: Colors.white,
+      ink: ink,
+      inkSoft: ink,
+      muted: muted,
+      accent: accent,
+      accentDark: const Color(0xFF2B39B5),
+      link: accent,
+      accentSoft: const Color(0xFFECEEFD),
+      warm: const Color(0xFFC4541F),
+      hairline: const Color(0xFFE7E4DC),
+      fieldBorder: const Color(0xFFCFCBBF),
+      success: const Color(0xFF1B7F4B),
+      error: const Color(0xFFB42318),
+      errorBackground: const Color(0xFFFEF3F2),
+      viewerBackground: const Color(0xFF0F1115),
+      display: serif(68, FontWeight.w700, height: 1.05, spacing: -0.025 * 68),
+      headline: serif(30, FontWeight.w700, height: 1.2),
+      eyebrow: sans(12, FontWeight.w600, spacing: 0.08 * 12, color: accent),
+      bodyLarge: serif(20, FontWeight.w400, height: 1.75),
+      body: sans(16, FontWeight.w400, height: 1.55),
+      caption: sans(14, FontWeight.w400, color: muted),
+      button: sans(15, FontWeight.w600),
+      borderWidth: 1,
+      borderColor: const Color(0xFFE7E4DC),
+      radiusButton: 12,
+      radiusCard: 18,
+      radiusFeatured: 22,
+      radiusChip: 999,
+      cardShadow: const [
+        BoxShadow(color: Color(0x0F15171C), blurRadius: 2, offset: Offset(0, 1)),
+        BoxShadow(color: Color(0x0F15171C), blurRadius: 24, offset: Offset(0, 8)),
+      ],
+      copy: AppCopy.notebook,
+    );
+  }
+
+  static AppTheme of(AppThemeId id) =>
+      id == AppThemeId.notebook ? notebook : bugle;
+
+  /// Material theme derived from these tokens, so stock widgets (app bars,
+  /// snack bars, dialogs) match the active look.
+  ThemeData get materialTheme {
+    if (isBugle) return _bugleMaterialTheme();
+    final scheme = ColorScheme.fromSeed(
+      seedColor: accent,
+      primary: accent,
+      secondary: warm,
+      surface: background,
+      onSurface: ink,
+      error: error,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: background,
+      textTheme: GoogleFonts.interTextTheme().apply(
+        bodyColor: ink,
+        displayColor: ink,
+      ),
+      dividerColor: hairline,
+      appBarTheme: AppBarTheme(
+        backgroundColor: background,
+        foregroundColor: ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: headline.copyWith(fontSize: 22),
+      ),
+      cardTheme: CardThemeData(
+        color: surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusCard),
+          side: BorderSide(color: hairline),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          minimumSize: const Size(44, 44),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusButton),
+          ),
+          textStyle: button,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: accent,
+          minimumSize: const Size(44, 44),
+          textStyle: button,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: ink,
+        contentTextStyle: sansLight(),
+        behavior: SnackBarBehavior.floating,
+      ),
+      extensions: [this],
+    );
+  }
+
+  TextStyle sansLight() => GoogleFonts.inter(fontSize: 14, color: Colors.white);
+
+  // The Bugle's Material theme, moved here from main.dart unchanged.
+  ThemeData _bugleMaterialTheme() {
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.spideyRed,
+        primary: AppColors.spideyRed,
+        secondary: AppColors.spideyBlue,
+        surface: AppColors.newsprint,
+        onSurface: AppColors.ink,
+      ),
+      textTheme: TextTheme(
+        displayLarge: GoogleFonts.bebasNeue(
+          fontSize: 48,
+          fontWeight: FontWeight.bold,
+          color: AppColors.ink,
+          letterSpacing: 1.2,
+        ),
+        displayMedium: GoogleFonts.bebasNeue(
+          fontSize: 36,
+          fontWeight: FontWeight.bold,
+          color: AppColors.ink,
+        ),
+        titleLarge: GoogleFonts.bebasNeue(
+          fontSize: 28,
+          fontWeight: FontWeight.bold,
+          color: AppColors.ink,
+          letterSpacing: 0.5,
+        ),
+        bodyLarge: GoogleFonts.playfairDisplay(
+          fontSize: 18,
+          height: 1.5,
+          color: Colors.black87,
+        ),
+        bodyMedium: GoogleFonts.playfairDisplay(
+          fontSize: 16,
+          height: 1.4,
+          color: Colors.black87,
+        ),
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.spideyRed,
+        foregroundColor: AppColors.paper,
+        centerTitle: true,
+        elevation: 4,
+        shadowColor: Colors.black87,
+        titleTextStyle: GoogleFonts.bebasNeue(
+          fontSize: 24,
+          fontWeight: FontWeight.bold,
+          color: AppColors.paper,
+          letterSpacing: 1.0,
+        ),
+        iconTheme: const IconThemeData(color: AppColors.paper),
+        actionsIconTheme: const IconThemeData(color: AppColors.paper),
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.paper,
+        elevation: 4,
+        shadowColor: AppColors.ink,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(4),
+          side: const BorderSide(color: AppColors.ink, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.spideyRed,
+          foregroundColor: AppColors.paper,
+          elevation: 6,
+          shadowColor: AppColors.ink,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: const BorderSide(color: AppColors.ink, width: 2),
+          ),
+          textStyle: GoogleFonts.bebasNeue(fontSize: 18, letterSpacing: 1.5),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.paper,
+          textStyle: GoogleFonts.bebasNeue(fontSize: 18, letterSpacing: 1),
+        ),
+      ),
+      extensions: [this],
+    );
+  }
+
+  @override
+  AppTheme copyWith({Color? accent, Color? background}) {
+    return AppTheme(
+      id: id,
+      background: background ?? this.background,
+      surface: surface,
+      ink: ink,
+      inkSoft: inkSoft,
+      muted: muted,
+      accent: accent ?? this.accent,
+      accentDark: accentDark,
+      link: link,
+      accentSoft: accentSoft,
+      warm: warm,
+      hairline: hairline,
+      fieldBorder: fieldBorder,
+      success: success,
+      error: error,
+      errorBackground: errorBackground,
+      viewerBackground: viewerBackground,
+      display: display,
+      headline: headline,
+      eyebrow: eyebrow,
+      bodyLarge: bodyLarge,
+      body: body,
+      caption: caption,
+      button: button,
+      borderWidth: borderWidth,
+      borderColor: borderColor,
+      radiusButton: radiusButton,
+      radiusCard: radiusCard,
+      radiusFeatured: radiusFeatured,
+      radiusChip: radiusChip,
+      cardShadow: cardShadow,
+      copy: copy,
+    );
+  }
+
+  /// Themes switch instantly, so blending just snaps to the nearer one.
+  @override
+  AppTheme lerp(ThemeExtension<AppTheme>? other, double t) {
+    if (other is! AppTheme) return this;
+    return t < 0.5 ? this : other;
+  }
+}
+
+/// The words each theme uses for the same UI slots.
+@immutable
+class AppCopy {
+  const AppCopy({
+    required this.brand,
+    required this.navFeed,
+    required this.heroKicker,
+    required this.heroHeadline,
+    required this.searchHint,
+    required this.featuredLabel,
+    required this.storyCta,
+    required this.sectionHeading,
+    required this.emptyTitle,
+    required this.emptyBody,
+    required this.footerTagline,
+    required this.loginTitle,
+    required this.loginError,
+    required this.notFoundTitle,
+    required this.privateDeskTitle,
+    required this.backLink,
+    required this.selectorLabel,
+  });
+
+  final String brand;
+  final String navFeed;
+  final String heroKicker;
+  final String heroHeadline;
+  final String searchHint;
+  final String featuredLabel;
+  final String storyCta;
+  final String sectionHeading;
+  final String emptyTitle;
+  final String emptyBody;
+  final String footerTagline;
+  final String loginTitle;
+  final String loginError;
+  final String notFoundTitle;
+  final String privateDeskTitle;
+  final String backLink;
+  final String selectorLabel;
+
+  /// "Photo 1 of 3" caption for the gallery; capitalisation follows the theme.
+  static String photoCaptionBugle(int n, int total) => 'PHOTO $n OF $total';
+  static String photoCaptionNotebook(int n, int total) => 'Photo $n of $total';
+
+  static const AppCopy bugle = AppCopy(
+    brand: 'Daily Bugle.',
+    navFeed: 'Latest stories',
+    heroKicker: 'The Independent Edition',
+    heroHeadline: 'Stay curious. Read beyond the headline.',
+    searchHint: 'Search the archives...',
+    featuredLabel: "Editor's pick",
+    storyCta: 'Read the story',
+    sectionHeading: 'Explore all stories',
+    emptyTitle: 'No stories yet.',
+    emptyBody: 'The first edition is on its way.',
+    footerTagline: 'Personal updates, told like the morning paper.',
+    loginTitle: 'Author login',
+    loginError: 'That email or password is not right.',
+    notFoundTitle: 'Page not found',
+    privateDeskTitle: 'Private desk',
+    backLink: 'Back to the front page',
+    selectorLabel: 'Bugle',
+  );
+
+  static const AppCopy notebook = AppCopy(
+    brand: 'Notebook',
+    navFeed: 'Stories',
+    heroKicker: 'Personal journal',
+    heroHeadline: 'Notes on code, college and growing up in tech.',
+    searchHint: 'Search stories...',
+    featuredLabel: "Editor's pick",
+    storyCta: 'Read the story',
+    sectionHeading: 'Latest stories',
+    emptyTitle: 'No stories yet.',
+    emptyBody: 'The first story is on its way. Check back soon.',
+    footerTagline: 'Personal notes on code, college and growing up in tech.',
+    loginTitle: 'Author login',
+    loginError: 'That email or password is not right. Try again.',
+    notFoundTitle: 'This page wandered off',
+    privateDeskTitle: 'This is the private desk',
+    backLink: 'Back to stories',
+    selectorLabel: 'Notebook',
+  );
+}
+
+/// `context.t` gives the active theme's tokens.
+extension AppThemeContext on BuildContext {
+  AppTheme get t => Theme.of(this).extension<AppTheme>() ?? AppTheme.bugle;
+}

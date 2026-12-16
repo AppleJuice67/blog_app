@@ -8,8 +8,6 @@ import 'package:provider/provider.dart';
 import '../constants/story_categories.dart';
 import '../providers/auth_provider.dart';
 import '../providers/post_provider.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_footer.dart';
@@ -18,6 +16,7 @@ import '../widgets/bugle/bugle_story_cta.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
 import '../widgets/post_card.dart';
 import '../widgets/web_painter.dart';
+import '../theme/app_theme.dart';
 
 enum _FeedStatus { loading, ready, error }
 
@@ -129,7 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.newsprint,
+      backgroundColor: context.t.background,
       body: RefreshIndicator(
         onRefresh: _fetchPosts,
         child: CustomScrollView(
@@ -177,11 +176,11 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: authProvider.isOwner
           ? FloatingActionButton(
               onPressed: onWriteStory,
-              backgroundColor: AppColors.spideyRed,
-              shape: const CircleBorder(
-                side: BorderSide(color: AppColors.ink, width: 2),
+              backgroundColor: context.t.accent,
+              shape: CircleBorder(
+                side: BorderSide(color: context.t.ink, width: 2),
               ),
-              child: const Icon(Icons.add, color: AppColors.paper),
+              child: Icon(Icons.add, color: context.t.surface),
             )
           : null,
     );
@@ -201,9 +200,9 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
           children: [
-            const CircularProgressIndicator(color: AppColors.spideyRed),
+            CircularProgressIndicator(color: context.t.accent),
             const SizedBox(height: 12),
-            Text('Waking up the Daily Bugle…', style: AppTextStyles.body),
+            Text('Waking up the Daily Bugle…', style: context.t.body),
           ],
         ),
       ),
@@ -214,34 +213,34 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               "We couldn't reach the newsstand.",
               textAlign: TextAlign.center,
-              style: AppTextStyles.headline,
+              style: context.t.headline,
             ),
             const SizedBox(height: 8),
             Text(
               'Please check your connection and try again.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.body,
+              style: context.t.body,
             ),
             const SizedBox(height: 16),
             BugleButton(label: 'Retry', onPressed: _fetchPosts),
           ],
         ),
       ),
-      _FeedStatus.ready when postProvider.isLoading => const Padding(
+      _FeedStatus.ready when postProvider.isLoading => Padding(
         padding: EdgeInsets.symmetric(vertical: 48),
         child: Center(
-          child: CircularProgressIndicator(color: AppColors.spideyRed),
+          child: CircularProgressIndicator(color: context.t.accent),
         ),
       ),
       _FeedStatus.ready when postProvider.hasActiveFilters => Padding(
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
           children: [
-            Text('No stories match.', style: AppTextStyles.headline),
+            Text('No stories match.', style: context.t.headline),
             const SizedBox(height: 8),
             Text(
               'Try a different search or category.',
-              style: AppTextStyles.body,
+              style: context.t.body,
             ),
             const SizedBox(height: 16),
             BugleButton(
@@ -256,9 +255,9 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
           children: [
-            Text('No stories yet.', style: AppTextStyles.headline),
+            Text('No stories yet.', style: context.t.headline),
             const SizedBox(height: 8),
-            Text('The first edition is on its way.', style: AppTextStyles.body),
+            Text('The first edition is on its way.', style: context.t.body),
           ],
         ),
       ),
@@ -278,12 +277,12 @@ class _HomeScreenState extends State<HomeScreen> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Search the archives…',
-              prefixIcon: const Icon(Icons.search, color: AppColors.ink),
+              prefixIcon: Icon(Icons.search, color: context.t.ink),
               suffixIcon: _searchController.text.isEmpty
                   ? null
                   : IconButton(
                       tooltip: 'Clear search',
-                      icon: const Icon(Icons.close, color: AppColors.ink),
+                      icon: Icon(Icons.close, color: context.t.ink),
                       onPressed: () {
                         _searchController.clear();
                         _onSearchChanged('');
@@ -291,19 +290,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                     ),
               filled: true,
-              fillColor: AppColors.paper,
+              fillColor: context.t.surface,
               contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              border: const OutlineInputBorder(
+              border: OutlineInputBorder(
                 borderRadius: BorderRadius.zero,
-                borderSide: BorderSide(color: AppColors.ink, width: 2),
+                borderSide: BorderSide(color: context.t.ink, width: 2),
               ),
-              enabledBorder: const OutlineInputBorder(
+              enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.zero,
-                borderSide: BorderSide(color: AppColors.ink, width: 2),
+                borderSide: BorderSide(color: context.t.ink, width: 2),
               ),
-              focusedBorder: const OutlineInputBorder(
+              focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.zero,
-                borderSide: BorderSide(color: AppColors.spideyBlue, width: 2),
+                borderSide: BorderSide(color: context.t.link, width: 2),
               ),
             ),
           ),
@@ -317,16 +316,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   label: Text((category ?? 'All').toUpperCase()),
                   selected: selected == category,
                   showCheckmark: false,
-                  selectedColor: AppColors.spideyRed,
-                  backgroundColor: AppColors.paper,
-                  shape: const RoundedRectangleBorder(
-                    side: BorderSide(color: AppColors.ink, width: 1.5),
+                  selectedColor: context.t.accent,
+                  backgroundColor: context.t.surface,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: context.t.ink, width: 1.5),
                   ),
-                  labelStyle: AppTextStyles.button.copyWith(
+                  labelStyle: context.t.button.copyWith(
                     fontSize: 15,
                     color: selected == category
-                        ? AppColors.paper
-                        : AppColors.ink,
+                        ? context.t.surface
+                        : context.t.ink,
                   ),
                   onSelected: (_) async {
                     await postProvider.setCategory(category);
@@ -344,10 +343,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       margin: const EdgeInsets.only(top: 24, bottom: 40),
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
+        color: context.t.surface,
+        border: Border.all(color: context.t.ink, width: 2),
+        boxShadow: [
+          BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
         ],
       ),
       child: Stack(
@@ -365,9 +364,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 20),
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border.symmetric(
-                      horizontal: BorderSide(color: AppColors.ink, width: 2),
+                      horizontal: BorderSide(color: context.t.ink, width: 2),
                     ),
                   ),
                   child: LayoutBuilder(
@@ -378,17 +377,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (constraints.maxWidth < 440) {
                         return Column(
                           children: [
-                            Text(date, style: AppTextStyles.caption),
+                            Text(date, style: context.t.caption),
                             const SizedBox(height: 4),
-                            Text('PRICE 50¢', style: AppTextStyles.caption),
+                            Text('PRICE 50¢', style: context.t.caption),
                           ],
                         );
                       }
                       return Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(date, style: AppTextStyles.caption),
-                          Text('PRICE 50¢', style: AppTextStyles.caption),
+                          Text(date, style: context.t.caption),
+                          Text('PRICE 50¢', style: context.t.caption),
                         ],
                       );
                     },
@@ -398,13 +397,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   'Stay curious.',
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.display,
+                  style: context.t.display,
                 ),
                 Text(
                   'Read beyond the headline.',
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.display.copyWith(
-                    color: AppColors.spideyRed,
+                  style: context.t.display.copyWith(
+                    color: context.t.accent,
                   ),
                 ),
               ],
@@ -549,10 +548,10 @@ class _HomeScreenState extends State<HomeScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Explore all stories', style: AppTextStyles.headline),
+                  Text('Explore all stories', style: context.t.headline),
                   Text(
                     'Page ${postProvider.currentPage + 1}',
-                    style: AppTextStyles.caption,
+                    style: context.t.caption,
                   ),
                   const SizedBox(height: 12),
                   controls,
@@ -568,11 +567,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         'Explore all stories',
-                        style: AppTextStyles.headline,
+                        style: context.t.headline,
                       ),
                       Text(
                         'Page ${postProvider.currentPage + 1}',
-                        style: AppTextStyles.caption,
+                        style: context.t.caption,
                       ),
                     ],
                   ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 
 /// Shows the live completion status of the story publishing essentials.
 class BuglePublishChecklist extends StatelessWidget {
@@ -21,7 +20,7 @@ class BuglePublishChecklist extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Before you publish', style: AppTextStyles.headline),
+        Text('Before you publish', style: context.t.headline),
         const SizedBox(height: 12),
         _ChecklistRow(label: 'Add a clear title', isDone: hasTitle),
         _ChecklistRow(label: 'Choose a cover image', isDone: hasCoverImage),
@@ -45,11 +44,11 @@ class _ChecklistRow extends StatelessWidget {
         children: [
           Icon(
             isDone ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: isDone ? AppColors.spideyBlue : AppColors.mutedText,
+            color: isDone ? context.t.link : context.t.muted,
             size: 20,
           ),
           const SizedBox(width: 10),
-          Expanded(child: Text(label, style: AppTextStyles.body)),
+          Expanded(child: Text(label, style: context.t.body)),
         ],
       ),
     );

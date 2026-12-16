@@ -1,9 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 
 /// Renders a read-only preview of a story before publishing.
 class BugleStoryPreview extends StatelessWidget {
@@ -34,9 +33,9 @@ class BugleStoryPreview extends StatelessWidget {
           Container(
             margin: const EdgeInsets.only(bottom: 24),
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.ink, width: 2),
-              boxShadow: const [
-                BoxShadow(color: AppColors.ink, offset: Offset(3, 3)),
+              border: Border.all(color: context.t.ink, width: 2),
+              boxShadow: [
+                BoxShadow(color: context.t.ink, offset: Offset(3, 3)),
               ],
             ),
             child: AspectRatio(
@@ -46,16 +45,16 @@ class BugleStoryPreview extends StatelessWidget {
                   : Image.network(imageUrl!, fit: BoxFit.cover),
             ),
           ),
-        Text(title, style: AppTextStyles.display),
+        Text(title, style: context.t.display),
         if (subtitle.trim().isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(subtitle, style: AppTextStyles.bodyLarge),
+          Text(subtitle, style: context.t.bodyLarge),
         ],
         const SizedBox(height: 24),
         Text(
           content,
-          style: AppTextStyles.bodyLarge.copyWith(
-            color: AppColors.ink,
+          style: context.t.bodyLarge.copyWith(
+            color: context.t.ink,
             height: 1.7,
           ),
         ),

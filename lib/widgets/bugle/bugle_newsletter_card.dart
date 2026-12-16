@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 import 'bugle_button.dart';
 import 'bugle_eyebrow.dart';
 import 'bugle_text_field.dart';
+import '../../theme/app_theme.dart';
 
 /// Presents the newsletter signup preview.
 class BugleNewsletterCard extends StatefulWidget {
@@ -28,10 +27,10 @@ class _BugleNewsletterCardState extends State<BugleNewsletterCard> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
+        color: context.t.surface,
+        border: Border.all(color: context.t.ink, width: 2),
+        boxShadow: [
+          BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
         ],
       ),
       child: Column(
@@ -41,12 +40,12 @@ class _BugleNewsletterCardState extends State<BugleNewsletterCard> {
           const SizedBox(height: 8),
           Text(
             'Your next good read, delivered.',
-            style: AppTextStyles.headline,
+            style: context.t.headline,
           ),
           const SizedBox(height: 8),
           Text(
             'A thoughtful selection of stories. Straight to your inbox.',
-            style: AppTextStyles.body,
+            style: context.t.body,
           ),
           const SizedBox(height: 20),
           LayoutBuilder(
@@ -86,7 +85,7 @@ class _BugleNewsletterCardState extends State<BugleNewsletterCard> {
           const SizedBox(height: 12),
           Text(
             'No noise. Just stories. Unsubscribe anytime.',
-            style: AppTextStyles.caption,
+            style: context.t.caption,
           ),
         ],
       ),

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 import '../web_painter.dart';
 import 'bugle_logo.dart';
+import '../../theme/app_theme.dart';
 
 /// Provides responsive navigation for The Daily Bugle.
 ///
@@ -28,9 +27,9 @@ class BugleNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.paper,
-        border: Border(bottom: BorderSide(color: AppColors.ink, width: 3)),
+      decoration: BoxDecoration(
+        color: context.t.surface,
+        border: Border(bottom: BorderSide(color: context.t.ink, width: 3)),
       ),
       child: Stack(
         children: [
@@ -56,7 +55,7 @@ class BugleNavBar extends StatelessWidget {
                           const BugleLogo(size: 32),
                           PopupMenuButton<_NavAction>(
                             tooltip: 'Open navigation menu',
-                            icon: const Icon(Icons.menu, color: AppColors.ink),
+                            icon: Icon(Icons.menu, color: context.t.ink),
                             onSelected: _handleAction,
                             itemBuilder: (context) => _menuItems(),
                           ),
@@ -69,19 +68,19 @@ class BugleNavBar extends StatelessWidget {
                         const Spacer(),
                         TextButton(
                           onPressed: onLatestStories,
-                          style: _linkStyle,
+                          style: _linkStyle(context),
                           child: const Text('Latest stories'),
                         ),
                         if (isOwner)
                           TextButton(
                             onPressed: onWriteStory,
-                            style: _linkStyle,
+                            style: _linkStyle(context),
                             child: const Text('Write a story'),
                           ),
                         if (isLoggedIn)
                           TextButton(
                             onPressed: onLogout,
-                            style: _linkStyle,
+                            style: _linkStyle(context),
                             child: const Text('Log out'),
                           ),
                       ],
@@ -123,9 +122,9 @@ class BugleNavBar extends StatelessWidget {
     }
   }
 
-  ButtonStyle get _linkStyle => TextButton.styleFrom(
-    foregroundColor: AppColors.ink,
-    textStyle: AppTextStyles.button,
+  ButtonStyle _linkStyle(BuildContext context) => TextButton.styleFrom(
+    foregroundColor: context.t.ink,
+    textStyle: context.t.button,
   );
 }
 

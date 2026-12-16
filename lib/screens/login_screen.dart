@@ -3,13 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_text_field.dart';
 import '../widgets/web_painter.dart';
+import '../theme/app_theme.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -33,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.newsprint,
+      backgroundColor: context.t.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -66,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Expanded(
             flex: 55,
             child: Container(
-              color: AppColors.newsprint,
+              color: context.t.background,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return SingleChildScrollView(
@@ -117,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _buildCompactHeader(),
         Container(
           width: double.infinity,
-          color: AppColors.newsprint,
+          color: context.t.background,
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           child: Center(
             child: ConstrainedBox(
@@ -145,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       height: 72,
       width: double.infinity,
-      color: AppColors.spideyRed,
+      color: context.t.accent,
       child: Stack(
         children: [
           Positioned.fill(
@@ -165,7 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildEditorialPanel() {
     return Container(
-      color: AppColors.spideyRed,
+      color: context.t.accent,
       child: Stack(
         children: [
           Positioned.fill(
@@ -179,15 +178,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   const BugleLogo(light: true, size: 32),
                   const SizedBox(height: 96),
-                  const BugleEyebrow(
+                  BugleEyebrow(
                     "THE DAILY BUGLE  /  EDITOR'S DESK",
-                    color: AppColors.paper,
+                    color: context.t.surface,
                   ),
                   const SizedBox(height: 18),
                   Text(
                     'The next edition starts here.',
-                    style: AppTextStyles.bodyLarge.copyWith(
-                      color: AppColors.paper,
+                    style: context.t.bodyLarge.copyWith(
+                      color: context.t.surface,
                       fontSize: 42,
                       fontWeight: FontWeight.w600,
                       height: 1.08,
@@ -196,8 +195,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 20),
                   Text(
                     'Sign in to write, edit and publish stories.',
-                    style: AppTextStyles.body.copyWith(
-                      color: AppColors.paper,
+                    style: context.t.body.copyWith(
+                      color: context.t.surface,
                       fontSize: 17,
                       height: 1.55,
                     ),
@@ -218,9 +217,9 @@ class _LoginScreenState extends State<LoginScreen> {
       label: const Text('Back to the edition'),
       style: TextButton.styleFrom(
         alignment: Alignment.centerLeft,
-        foregroundColor: AppColors.mutedText,
+        foregroundColor: context.t.muted,
         padding: EdgeInsets.zero,
-        textStyle: AppTextStyles.body.copyWith(fontSize: 14),
+        textStyle: context.t.body.copyWith(fontSize: 14),
       ),
     );
   }
@@ -230,11 +229,11 @@ class _LoginScreenState extends State<LoginScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
+        color: context.t.surface,
+        border: Border.all(color: context.t.ink, width: 2),
         borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(4, 4), blurRadius: 0),
+        boxShadow: [
+          BoxShadow(color: context.t.ink, offset: Offset(4, 4), blurRadius: 0),
         ],
       ),
       child: Column(
@@ -245,8 +244,8 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 12),
           Text(
             'Welcome back,\neditor.',
-            style: AppTextStyles.bodyLarge.copyWith(
-              color: AppColors.ink,
+            style: context.t.bodyLarge.copyWith(
+              color: context.t.ink,
               fontSize: 40,
               fontWeight: FontWeight.w600,
               height: 1.08,
@@ -255,8 +254,8 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 12),
           Text(
             'Sign in to manage your stories.',
-            style: AppTextStyles.body.copyWith(
-              color: AppColors.mutedText,
+            style: context.t.body.copyWith(
+              color: context.t.muted,
               fontSize: 16,
             ),
           ),
@@ -280,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: TextButton(
               onPressed: _forgotPassword,
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.spideyRed,
+                foregroundColor: context.t.accent,
                 padding: EdgeInsets.zero,
               ),
               child: const Text('Forgot password?'),

@@ -7,11 +7,10 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/post_provider.dart';
 import '../screens/create_post_screen.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../utils/read_time.dart';
 import '../utils/server_time.dart';
 import 'bugle/bugle_eyebrow.dart';
+import '../theme/app_theme.dart';
 
 class PostCard extends StatelessWidget {
   final int id;
@@ -64,7 +63,7 @@ class PostCard extends StatelessWidget {
       title,
       maxLines: 3,
       overflow: TextOverflow.ellipsis,
-      style: AppTextStyles.headline.copyWith(
+      style: context.t.headline.copyWith(
         fontSize: featured ? 32 : 26,
         height: 1.05,
       ),
@@ -73,23 +72,23 @@ class PostCard extends StatelessWidget {
       subtitle,
       maxLines: 3,
       overflow: TextOverflow.ellipsis,
-      style: AppTextStyles.body,
+      style: context.t.body,
     );
     final metadataText = Text(
       '$username · $date · ${readMinutes(content)} min read',
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: AppTextStyles.caption,
+      style: context.t.caption,
     );
 
     return Container(
       height: desktopHeight,
       margin: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(3, 3)),
+        color: context.t.surface,
+        border: Border.all(color: context.t.ink, width: 2),
+        boxShadow: [
+          BoxShadow(color: context.t.ink, offset: Offset(3, 3)),
         ],
       ),
       child: InkWell(
@@ -120,7 +119,7 @@ class PostCard extends StatelessWidget {
               Container(
                 margin: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.ink, width: 2),
+                  border: Border.all(color: context.t.ink, width: 2),
                 ),
                 child: AspectRatio(
                   aspectRatio: featured ? 2 : 16 / 9,
@@ -130,9 +129,9 @@ class PostCard extends StatelessWidget {
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
                       color: Colors.grey.shade200,
-                      child: const Icon(
+                      child: Icon(
                         Icons.broken_image,
-                        color: AppColors.ink,
+                        color: context.t.ink,
                       ),
                     ),
                   ),
@@ -188,7 +187,7 @@ class PostCard extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             'Read the story →',
-            style: AppTextStyles.button.copyWith(color: AppColors.spideyBlue),
+            style: context.t.button.copyWith(color: context.t.link),
           ),
           if (context.watch<AuthProvider>().isOwner)
             Padding(
@@ -198,10 +197,10 @@ class PostCard extends StatelessWidget {
                 children: [
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.edit,
                       size: 16,
-                      color: AppColors.ink,
+                      color: context.t.ink,
                     ),
                     onPressed: () async {
                       await Navigator.push(
@@ -224,18 +223,18 @@ class PostCard extends StatelessWidget {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete,
                       size: 16,
-                      color: AppColors.spideyRed,
+                      color: context.t.accent,
                     ),
                     onPressed: () async {
                       final confirm = await showDialog<bool>(
                         context: context,
                         builder: (context) => AlertDialog(
-                          backgroundColor: AppColors.newsprint,
-                          shape: const RoundedRectangleBorder(
-                            side: BorderSide(color: AppColors.ink, width: 2),
+                          backgroundColor: context.t.background,
+                          shape: RoundedRectangleBorder(
+                            side: BorderSide(color: context.t.ink, width: 2),
                           ),
                           title: Text(
                             'REDACT STORY?',
@@ -247,14 +246,14 @@ class PostCard extends StatelessWidget {
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context, false),
-                              child: const Text(
+                              child: Text(
                                 'CANCEL',
-                                style: TextStyle(color: AppColors.ink),
+                                style: TextStyle(color: context.t.ink),
                               ),
                             ),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.ink,
+                                backgroundColor: context.t.ink,
                               ),
                               onPressed: () => Navigator.pop(context, true),
                               child: const Text('DELETE'),

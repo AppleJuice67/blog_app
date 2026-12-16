@@ -9,8 +9,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/story_categories.dart';
 import '../constants/story_limits.dart';
 import '../providers/post_provider.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_publish_checklist.dart';
@@ -18,6 +16,7 @@ import '../widgets/bugle/bugle_story_preview.dart';
 import '../widgets/bugle/bugle_text_field.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
 import '../widgets/web_painter.dart';
+import '../theme/app_theme.dart';
 
 class CreatePostScreen extends StatefulWidget {
   final int? id;
@@ -234,7 +233,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       builder: (dialogContext) {
         final maxHeight = MediaQuery.sizeOf(dialogContext).height * 0.88;
         return Dialog(
-          backgroundColor: AppColors.paper,
+          backgroundColor: context.t.surface,
           insetPadding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 900, maxHeight: maxHeight),
@@ -247,20 +246,20 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                       Expanded(
                         child: Text(
                           'STORY PREVIEW',
-                          style: AppTextStyles.headline,
+                          style: context.t.headline,
                         ),
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(dialogContext),
                         style: TextButton.styleFrom(
-                          foregroundColor: AppColors.ink,
+                          foregroundColor: context.t.ink,
                         ),
                         child: const Text('Close'),
                       ),
                     ],
                   ),
                 ),
-                const Divider(height: 1, color: AppColors.ink),
+                Divider(height: 1, color: context.t.ink),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
@@ -298,7 +297,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     final compactHeader = MediaQuery.sizeOf(context).width < 560;
 
     return Scaffold(
-      backgroundColor: AppColors.newsprint,
+      backgroundColor: context.t.background,
       appBar: _buildTopBar(compactHeader),
       body: SingleChildScrollView(
         child: Center(
@@ -353,9 +352,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return PreferredSize(
       preferredSize: Size.fromHeight(height),
       child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.paper,
-          border: Border(bottom: BorderSide(color: AppColors.ink, width: 3)),
+        decoration: BoxDecoration(
+          color: context.t.surface,
+          border: Border(bottom: BorderSide(color: context.t.ink, width: 3)),
         ),
         child: Stack(
           children: [
@@ -407,7 +406,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Widget _backButton() {
     return TextButton(
       onPressed: () => _leave(),
-      style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+      style: TextButton.styleFrom(foregroundColor: context.t.ink),
       child: const Text('← Back to the edition'),
     );
   }
@@ -457,7 +456,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           const SizedBox(height: 4),
           Text(
             'Up to 3 images, resized automatically.',
-            style: AppTextStyles.caption,
+            style: context.t.caption,
           ),
         ],
         const SizedBox(height: 12),
@@ -476,12 +475,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
+        color: context.t.surface,
+        border: Border.all(color: context.t.ink, width: 2),
       ),
       child: Column(
         children: [
-          const Icon(Icons.image_outlined, size: 40, color: AppColors.ink),
+          Icon(Icons.image_outlined, size: 40, color: context.t.ink),
           const SizedBox(height: 12),
           BugleButton(
             label: 'Choose a cover image',
@@ -500,9 +499,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       children: [
         Container(
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.ink, width: 2),
-            boxShadow: const [
-              BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
+            border: Border.all(color: context.t.ink, width: 2),
+            boxShadow: [
+              BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
             ],
           ),
           child: AspectRatio(
@@ -518,7 +517,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           children: [
             Text(
               '${selectedImageBytes.length} image${selectedImageBytes.length == 1 ? '' : 's'} selected',
-              style: AppTextStyles.caption,
+              style: context.t.caption,
             ),
             BugleButton(
               label: 'Change image',
@@ -544,7 +543,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.ink, width: 1.5),
+                  border: Border.all(color: context.t.ink, width: 1.5),
                 ),
                 child: Image.memory(
                   selectedImageBytes[index],
@@ -565,12 +564,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: AppColors.paper,
-          border: Border.all(color: AppColors.ink, width: 2),
+          color: context.t.surface,
+          border: Border.all(color: context.t.ink, width: 2),
         ),
         child: Text(
           "Images can't be changed while editing yet.",
-          style: AppTextStyles.caption,
+          style: context.t.caption,
         ),
       );
     }
@@ -580,9 +579,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       children: [
         Container(
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.ink, width: 2),
-            boxShadow: const [
-              BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
+            border: Border.all(color: context.t.ink, width: 2),
+            boxShadow: [
+              BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
             ],
           ),
           child: AspectRatio(
@@ -593,7 +592,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         const SizedBox(height: 12),
         Text(
           "Images can't be changed while editing yet.",
-          style: AppTextStyles.caption,
+          style: context.t.caption,
         ),
       ],
     );
@@ -607,10 +606,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
+        color: context.t.surface,
+        border: Border.all(color: context.t.ink, width: 2),
+        boxShadow: [
+          BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
         ],
       ),
       child: Column(
@@ -622,30 +621,30 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           const SizedBox(height: 16),
           Text(
             'CATEGORY',
-            style: AppTextStyles.eyebrow.copyWith(color: AppColors.ink),
+            style: context.t.eyebrow.copyWith(color: context.t.ink),
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
             initialValue: selectedCategory,
             hint: const Text('No category'),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               filled: true,
-              fillColor: AppColors.paper,
+              fillColor: context.t.surface,
               contentPadding: EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: 14,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.all(Radius.circular(6)),
-                borderSide: BorderSide(color: AppColors.ink, width: 1.5),
+                borderSide: BorderSide(color: context.t.ink, width: 1.5),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.all(Radius.circular(6)),
-                borderSide: BorderSide(color: AppColors.ink, width: 1.5),
+                borderSide: BorderSide(color: context.t.ink, width: 1.5),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.all(Radius.circular(6)),
-                borderSide: BorderSide(color: AppColors.spideyBlue, width: 2),
+                borderSide: BorderSide(color: context.t.link, width: 2),
               ),
             ),
             items: [
@@ -681,7 +680,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           const SizedBox(height: 16),
           Text(
             'Your perspective matters. Make it a good read.',
-            style: AppTextStyles.caption,
+            style: context.t.caption,
           ),
         ],
       ),

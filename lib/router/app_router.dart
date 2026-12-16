@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
 import '../screens/create_post_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/not_found_screen.dart';
 import '../screens/post_details_screen.dart';
 import '../screens/home_screen.dart';
+import '../theme/app_theme.dart';
 
 final GoRouter appRouter = GoRouter(
   errorBuilder: (context, state) => const NotFoundScreen(),
@@ -21,10 +21,10 @@ final GoRouter appRouter = GoRouter(
         // seeing an editor they could never save from.
         final auth = context.watch<AuthProvider>();
         if (!auth.isReady) {
-          return const Scaffold(
-            backgroundColor: AppColors.newsprint,
+          return Scaffold(
+            backgroundColor: context.t.background,
             body: Center(
-              child: CircularProgressIndicator(color: AppColors.spideyRed),
+              child: CircularProgressIndicator(color: context.t.accent),
             ),
           );
         }

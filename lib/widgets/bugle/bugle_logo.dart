@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../theme/app_theme.dart';
 
-import '../../theme/app_colors.dart';
 
 /// Displays the Daily Bugle wordmark.
 class BugleLogo extends StatelessWidget {
@@ -19,14 +19,14 @@ class BugleLogo extends StatelessWidget {
             text: 'Daily Bugle',
             style: GoogleFonts.bebasNeue(
               fontSize: size,
-              color: light ? AppColors.paper : AppColors.ink,
+              color: light ? context.t.surface : context.t.ink,
             ),
           ),
           TextSpan(
             text: '.',
             style: GoogleFonts.bebasNeue(
               fontSize: size,
-              color: AppColors.spideyRed,
+              color: context.t.accent,
             ),
           ),
         ],

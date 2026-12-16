@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
-import '../../theme/app_colors.dart';
 import 'bugle_logo.dart';
+import '../../theme/app_theme.dart';
 
 /// Displays the simple Daily Bugle site footer, including the quiet
 /// "Author login" link that replaces public sign-up.
@@ -28,10 +28,10 @@ class BugleFooter extends StatelessWidget {
           if (!isLoggedIn)
             InkWell(
               onTap: () => context.push('/login'),
-              child: const Text(
+              child: Text(
                 'Author login',
                 style: TextStyle(
-                  color: AppColors.mutedText,
+                  color: context.t.muted,
                   decoration: TextDecoration.underline,
                 ),
               ),

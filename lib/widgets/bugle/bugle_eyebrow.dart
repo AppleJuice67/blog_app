@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 
 /// Displays a compact uppercase section label.
 class BugleEyebrow extends StatelessWidget {
@@ -14,8 +13,8 @@ class BugleEyebrow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: AppTextStyles.eyebrow.copyWith(
-        color: color ?? AppColors.spideyRed,
+      style: context.t.eyebrow.copyWith(
+        color: color ?? context.t.accent,
       ),
     );
   }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 
 /// A reusable button styled for The Daily Bugle.
 class BugleButton extends StatelessWidget {
@@ -25,9 +24,9 @@ class BugleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spinnerColor = switch (variant) {
-      BugleButtonVariant.primary => AppColors.paper,
-      BugleButtonVariant.secondary => AppColors.ink,
-      BugleButtonVariant.text => AppColors.spideyBlue,
+      BugleButtonVariant.primary => context.t.surface,
+      BugleButtonVariant.secondary => context.t.ink,
+      BugleButtonVariant.text => context.t.link,
     };
     final children = <Widget>[
       if (isLoading)
@@ -54,16 +53,16 @@ class BugleButton extends StatelessWidget {
         button = ElevatedButton(
           onPressed: callback,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.spideyRed,
-            foregroundColor: AppColors.paper,
+            backgroundColor: context.t.accent,
+            foregroundColor: context.t.surface,
             elevation: 6,
-            shadowColor: AppColors.ink,
+            shadowColor: context.t.ink,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: AppColors.ink, width: 2),
+              side: BorderSide(color: context.t.ink, width: 2),
             ),
-            textStyle: AppTextStyles.button,
+            textStyle: context.t.button,
           ),
           child: child,
         );
@@ -71,15 +70,15 @@ class BugleButton extends StatelessWidget {
         button = OutlinedButton(
           onPressed: callback,
           style: OutlinedButton.styleFrom(
-            backgroundColor: AppColors.paper,
-            foregroundColor: AppColors.ink,
-            side: const BorderSide(color: AppColors.ink, width: 2),
+            backgroundColor: context.t.surface,
+            foregroundColor: context.t.ink,
+            side: BorderSide(color: context.t.ink, width: 2),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: AppColors.ink, width: 2),
+              side: BorderSide(color: context.t.ink, width: 2),
             ),
-            textStyle: AppTextStyles.button,
+            textStyle: context.t.button,
           ),
           child: child,
         );
@@ -87,8 +86,8 @@ class BugleButton extends StatelessWidget {
         button = TextButton(
           onPressed: callback,
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.spideyBlue,
-            textStyle: AppTextStyles.button,
+            foregroundColor: context.t.link,
+            textStyle: context.t.button,
           ),
           child: child,
         );
