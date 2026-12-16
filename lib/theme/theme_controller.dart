@@ -36,7 +36,21 @@ class ThemeController extends ChangeNotifier {
   AppThemeId get id => _id;
   AppTheme get theme => AppTheme.of(_id);
 
+  /// Set by the app shell to play a transition. It must call `apply` to
+  /// actually switch (at the moment that suits the animation).
+  Future<void> Function(AppThemeId target, VoidCallback apply)? transitionHook;
+
   void select(AppThemeId id) {
+    if (id == _id) return;
+    final hook = transitionHook;
+    if (hook == null) {
+      _apply(id);
+    } else {
+      hook(id, () => _apply(id));
+    }
+  }
+
+  void _apply(AppThemeId id) {
     if (id == _id) return;
     _id = id;
     notifyListeners();
