@@ -121,7 +121,7 @@ class _Segment extends StatelessWidget {
         customBorder: nb ? const StadiumBorder() : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-          child: Center(widthFactor: 1, child: visual),
+          child: Center(widthFactor: 1, heightFactor: 1, child: visual),
         ),
       ),
     );

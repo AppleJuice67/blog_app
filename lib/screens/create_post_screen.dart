@@ -645,6 +645,24 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
   }
 
+  /// Makes the photo at [index] the cover: it is shown first on the story
+  /// and in the feed. The other photos keep their order.
+  void _makeCover(int index) {
+    if (index <= 0 || index >= selectedImages.length) return;
+    setState(() {
+      selectedImages = [
+        selectedImages[index],
+        ...selectedImages.sublist(0, index),
+        ...selectedImages.sublist(index + 1),
+      ];
+      selectedImageBytes = [
+        selectedImageBytes[index],
+        ...selectedImageBytes.sublist(0, index),
+        ...selectedImageBytes.sublist(index + 1),
+      ];
+    });
+  }
+
   Widget _buildSelectedCover() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,23 +697,74 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         ),
         if (selectedImageBytes.length > 1) ...[
           const SizedBox(height: 12),
+          Text(
+            'Tap a photo to make it the cover (shown first).',
+            style: context.t.caption,
+          ),
+          const SizedBox(height: 8),
           SizedBox(
-            height: 72,
+            height: 84,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: selectedImageBytes.length,
               separatorBuilder: (context, index) => const SizedBox(width: 8),
-              itemBuilder: (context, index) => Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  border: Border.all(color: context.t.ink, width: 1.5),
-                ),
-                child: Image.memory(
-                  selectedImageBytes[index],
-                  fit: BoxFit.cover,
-                ),
-              ),
+              itemBuilder: (context, index) {
+                final isCover = index == 0;
+                final nb = context.t.isNotebook;
+                return Semantics(
+                  button: true,
+                  selected: isCover,
+                  label: isCover
+                      ? 'Photo ${index + 1}, current cover'
+                      : 'Photo ${index + 1}, make it the cover',
+                  child: InkWell(
+                    onTap: isCover ? null : () => _makeCover(index),
+                    borderRadius: BorderRadius.circular(nb ? 12 : 0),
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(nb ? 12 : 0),
+                        border: Border.all(
+                          color: isCover
+                              ? (nb ? context.t.accent : context.t.link)
+                              : (nb ? context.t.hairline : context.t.ink),
+                          width: isCover ? 3 : 1.5,
+                        ),
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.memory(
+                            selectedImageBytes[index],
+                            fit: BoxFit.cover,
+                          ),
+                          if (isCover)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                color: nb ? context.t.accent : context.t.link,
+                                child: const Text(
+                                  'COVER',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
