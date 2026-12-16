@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
-import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'providers/auth_provider.dart';
 import 'providers/post_provider.dart';
@@ -21,16 +20,12 @@ Future<void> main() async {
     publishableKey: 'sb_publishable_jgW8dYxT0HLdHW7NzF3WJA_v8jjxjK7',
   );
 
+  final themeController = await ThemeController.load();
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => ThemeController(
-            initial: AppThemeId.fromName(
-              const String.fromEnvironment('APP_THEME'),
-            ),
-          ),
-        ),
+        ChangeNotifierProvider.value(value: themeController),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
 
         ChangeNotifierProvider(create: (_) => PostProvider()),
@@ -48,6 +43,11 @@ class MyApp extends StatelessWidget {
     final theme = context.watch<ThemeController>().theme;
     return MaterialApp.router(
       routerConfig: appRouter,
+      // Skip the theme cross-fade when the system asks for less motion.
+      themeAnimationDuration:
+          PlatformDispatcher.instance.accessibilityFeatures.disableAnimations
+          ? Duration.zero
+          : kThemeAnimationDuration,
       title: theme.isNotebook ? 'RL Notes' : 'The Daily Bugle',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const MaterialScrollBehavior().copyWith(

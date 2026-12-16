@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../theme_selector.dart';
 import 'rl_mark.dart';
 
 /// Notebook's top bar: logo mark, "Stories" link and, for the author only,
@@ -51,6 +52,8 @@ class NotebookNavBar extends StatelessWidget {
                     const SizedBox(width: 36),
                     _NavLink(label: 'Log out', onTap: onLogout),
                   ],
+                  const SizedBox(width: 28),
+                  const ThemeSelector(),
                 ] else
                   PopupMenuButton<VoidCallback>(
                     tooltip: 'Open menu',
@@ -67,6 +70,8 @@ class NotebookNavBar extends StatelessWidget {
                         ),
                       if (isLoggedIn)
                         PopupMenuItem(value: onLogout, child: const Text('Log out')),
+                      const PopupMenuDivider(),
+                      const ThemeMenuEntry<VoidCallback>(),
                     ],
                   ),
               ],

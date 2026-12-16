@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme_selector.dart';
 import '../web_painter.dart';
 import 'bugle_logo.dart';
 import '../../theme/app_theme.dart';
@@ -83,6 +84,8 @@ class BugleNavBar extends StatelessWidget {
                             style: _linkStyle(context),
                             child: const Text('Log out'),
                           ),
+                        const SizedBox(width: 12),
+                        const ThemeSelector(),
                       ],
                     );
                   },
@@ -108,6 +111,8 @@ class BugleNavBar extends StatelessWidget {
         ),
       if (isLoggedIn)
         const PopupMenuItem(value: _NavAction.logout, child: Text('Log out')),
+      const PopupMenuDivider(),
+      const ThemeMenuEntry<_NavAction>(),
     ];
   }
 
