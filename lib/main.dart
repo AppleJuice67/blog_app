@@ -48,7 +48,7 @@ class MyApp extends StatelessWidget {
     final theme = context.watch<ThemeController>().theme;
     return MaterialApp.router(
       routerConfig: appRouter,
-      title: theme.isNotebook ? 'Notebook' : 'The Daily Bugle',
+      title: theme.isNotebook ? 'RL Notes' : 'The Daily Bugle',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         dragDevices: {

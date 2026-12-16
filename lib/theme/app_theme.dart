@@ -487,7 +487,7 @@ class AppCopy {
   );
 
   static const AppCopy notebook = AppCopy(
-    brand: 'Notebook',
+    brand: 'RL Notes',
     navFeed: 'Stories',
     heroKicker: 'Personal journal',
     heroHeadline: 'Notes on code, college and growing up in tech.',
@@ -505,7 +505,7 @@ class AppCopy {
     notFoundTitle: 'This page wandered off',
     privateDeskTitle: 'This is the private desk',
     backLink: 'Back to stories',
-    selectorLabel: 'Notebook',
+    selectorLabel: 'RL Notes',
   );
 }
 

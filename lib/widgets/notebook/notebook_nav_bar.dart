@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'rl_mark.dart';
 
 /// Notebook's top bar: logo mark, "Stories" link and, for the author only,
 /// "Write a story" and "Log out". On phones the links move into a menu.
@@ -93,23 +94,7 @@ class NotebookLogo extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: t.ink,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(
-                'N',
-                style: t.headline.copyWith(
-                  fontSize: 17,
-                  height: 1,
-                  color: Colors.white,
-                ),
-              ),
-            ),
+            const RlMark(size: 32),
             const SizedBox(width: 10),
             Text(
               t.copy.brand,

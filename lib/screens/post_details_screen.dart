@@ -16,6 +16,8 @@ import '../widgets/bugle/bugle_footer.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_related_stories.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
+import '../widgets/gallery/post_gallery.dart';
+import '../widgets/notebook/notebook_story_view.dart';
 import '../widgets/web_painter.dart';
 import 'create_post_screen.dart';
 import 'not_found_screen.dart';
@@ -39,8 +41,6 @@ enum _LoadState { loading, ready, notFound, error }
 class _PostDetailsScreenState extends State<PostDetailsScreen> {
   List<String> imageUrls = [];
   final ScrollController scrollController = ScrollController();
-  final PageController _imagePageController = PageController();
-  int _currentImageIndex = 0;
   _LoadState _state = _LoadState.loading;
 
   @override
@@ -58,7 +58,6 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
   @override
   void dispose() {
-    _imagePageController.dispose();
     scrollController.dispose();
     super.dispose();
   }
@@ -162,6 +161,33 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         .where((p) => p['id'] != widget.postId)
         .take(3)
         .toList();
+
+    if (context.t.isNotebook) {
+      final auth = context.watch<AuthProvider>();
+      return Scaffold(
+        backgroundColor: context.t.background,
+        body: RefreshIndicator(
+          onRefresh: _load,
+          child: SingleChildScrollView(
+            controller: scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: NotebookStoryView(
+              post: post,
+              imageUrls: imageUrls,
+              related: relatedPosts,
+              isLoggedIn: auth.isLoggedIn,
+              isOwner: auth.isOwner,
+              onBack: _goBack,
+              onShare: () => _shareStory(post),
+              onEdit: () => _editStory(post),
+              onDelete: _deleteStory,
+              onWriteStory: () => context.push('/create-post'),
+              onLogout: auth.logout,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: context.t.background,
@@ -299,9 +325,18 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: context.t.background,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: context.t.ink, width: 2),
+          borderRadius: BorderRadius.circular(
+            context.t.isNotebook ? context.t.radiusCard : 0,
+          ),
+          side: BorderSide(
+            color: context.t.isNotebook ? context.t.hairline : context.t.ink,
+            width: context.t.isNotebook ? 1 : 2,
+          ),
         ),
-        title: Text('REDACT STORY?', style: context.t.headline),
+        title: Text(
+          context.t.isNotebook ? 'Delete this story?' : 'REDACT STORY?',
+          style: context.t.headline,
+        ),
         content: const Text('This will permanently delete this story.'),
         actions: [
           TextButton(
@@ -351,8 +386,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final username = post['username'] as String?;
     final category = (post['category'] as String?)?.trim();
     final metadata = [
-      if (username != null) 'By $username',
-      if (date != null) date,
+      ?username == null ? null : 'By $username',
+      ?date,
       '${readMinutes(content)} min read',
     ].join('  ·  ');
     final titleSize = MediaQuery.sizeOf(context).width < 600 ? 34.0 : 48.0;
@@ -406,94 +441,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     );
   }
 
-  Widget _buildGallery() {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 20),
-      decoration: BoxDecoration(
-        border: Border.all(color: context.t.ink, width: 2),
-        boxShadow: [
-          BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
-        ],
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 460),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                PageView.builder(
-                  controller: _imagePageController,
-                  onPageChanged: (index) {
-                    setState(() {
-                      _currentImageIndex = index;
-                    });
-                  },
-                  itemCount: imageUrls.length,
-                  itemBuilder: (context, index) {
-                    return GestureDetector(
-                      onTap: () => _showFullScreenImage(
-                        context,
-                        imageUrls,
-                        index,
-                        'gallery_image',
-                      ),
-                      child: Hero(
-                        tag: 'gallery_image_$index',
-                        child: Image.network(
-                          imageUrls[index],
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progress) =>
-                              progress == null
-                              ? child
-                              : Container(
-                                  color: Colors.grey.shade200,
-                                  child: Center(
-                                    child: CircularProgressIndicator(
-                                      color: context.t.accent,
-                                    ),
-                                  ),
-                                ),
-                          errorBuilder: (context, error, stackTrace) =>
-                              Container(
-                                color: Colors.grey.shade200,
-                                child: Icon(
-                                  Icons.broken_image,
-                                  color: context.t.ink,
-                                ),
-                              ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                if (imageUrls.length > 1)
-                  Positioned(
-                    bottom: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      color: context.t.link,
-                      child: Text(
-                        '${_currentImageIndex + 1} OF ${imageUrls.length} PHOTOS',
-                        style: TextStyle(
-                          color: context.t.surface,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildGallery() => PostGallery(urls: imageUrls);
 
   Widget _buildArticleBody(Map<String, dynamic> post) {
     return Center(
@@ -520,47 +468,5 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
   void _openRelatedStory(Map<String, dynamic> post) {
     context.pushReplacement('/post/${post['id']}', extra: post);
-  }
-
-  void _showFullScreenImage(
-    BuildContext context,
-    List<String> urls,
-    int initialIndex,
-    String tagPrefix,
-  ) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (context) => Scaffold(
-          backgroundColor: context.t.ink,
-          appBar: AppBar(
-            backgroundColor: context.t.ink,
-            foregroundColor: context.t.surface,
-            elevation: 0,
-          ),
-          body: PageView.builder(
-            itemCount: urls.length,
-            controller: PageController(initialPage: initialIndex),
-            itemBuilder: (context, index) {
-              return InteractiveViewer(
-                minScale: 0.5,
-                maxScale: 4,
-                child: Center(
-                  child: Hero(
-                    tag: '${tagPrefix}_$index',
-                    child: Image.network(
-                      urls[index],
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
   }
 }
