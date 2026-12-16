@@ -9,8 +9,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/story_categories.dart';
 import '../constants/story_limits.dart';
 import '../providers/post_provider.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_publish_checklist.dart';
@@ -18,6 +16,7 @@ import '../widgets/bugle/bugle_story_preview.dart';
 import '../widgets/bugle/bugle_text_field.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
 import '../widgets/web_painter.dart';
+import '../theme/app_theme.dart';
 
 class CreatePostScreen extends StatefulWidget {
   final int? id;
@@ -234,7 +233,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       builder: (dialogContext) {
         final maxHeight = MediaQuery.sizeOf(dialogContext).height * 0.88;
         return Dialog(
-          backgroundColor: AppColors.paper,
+          backgroundColor: context.t.surface,
+          shape: context.t.isNotebook
+              ? RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(context.t.radiusFeatured),
+                )
+              : null,
+          clipBehavior: Clip.antiAlias,
           insetPadding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 900, maxHeight: maxHeight),
@@ -246,21 +251,24 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'STORY PREVIEW',
-                          style: AppTextStyles.headline,
+                          context.t.isNotebook ? 'Story preview' : 'STORY PREVIEW',
+                          style: context.t.headline,
                         ),
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(dialogContext),
                         style: TextButton.styleFrom(
-                          foregroundColor: AppColors.ink,
+                          foregroundColor: context.t.ink,
                         ),
                         child: const Text('Close'),
                       ),
                     ],
                   ),
                 ),
-                const Divider(height: 1, color: AppColors.ink),
+                Divider(
+                  height: 1,
+                  color: context.t.isNotebook ? context.t.hairline : context.t.ink,
+                ),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
@@ -298,19 +306,43 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     final compactHeader = MediaQuery.sizeOf(context).width < 560;
 
     return Scaffold(
-      backgroundColor: AppColors.newsprint,
+      backgroundColor: context.t.background,
       appBar: _buildTopBar(compactHeader),
       body: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
+            constraints: BoxConstraints(
+              maxWidth: context.t.isNotebook ? 1344 : 1100,
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(
+                context.t.isNotebook && !compactHeader ? 40 : 24,
+              ),
               child: Form(
                 key: _formKey,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     if (constraints.maxWidth >= 900) {
+                      if (context.t.isNotebook) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: _buildEditor()),
+                            const SizedBox(width: 40),
+                            SizedBox(
+                              width: 360,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildSettings(),
+                                  const SizedBox(height: 20),
+                                  _buildMiniPreview(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -327,6 +359,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         _buildEditor(),
                         const SizedBox(height: 24),
                         _buildSettings(),
+                        if (context.t.isNotebook) ...[
+                          const SizedBox(height: 20),
+                          _buildMiniPreview(),
+                        ],
                       ],
                     );
                   },
@@ -339,7 +375,82 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
   }
 
+  PreferredSizeWidget _buildNotebookTopBar(bool compact) {
+    final t = context.t;
+    final isNew = widget.id == null;
+
+    final back = TextButton.icon(
+      onPressed: _leave,
+      icon: const Icon(Icons.chevron_left, size: 22),
+      label: const Text('Stories'),
+      style: TextButton.styleFrom(
+        foregroundColor: t.muted,
+        minimumSize: const Size(44, 44),
+        textStyle: t.caption.copyWith(fontWeight: FontWeight.w500),
+      ),
+    );
+    final title = Text(
+      isNew ? 'New story' : 'Edit story',
+      style: t.button.copyWith(fontSize: 15),
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        BugleButton(
+          label: 'Preview',
+          variant: BugleButtonVariant.secondary,
+          onPressed: _showPreview,
+        ),
+        const SizedBox(width: 10),
+        BugleButton(
+          label: isNew ? 'Publish' : 'Save changes',
+          isLoading: isSaving,
+          onPressed: isSaving ? null : _savePost,
+        ),
+      ],
+    );
+
+    return PreferredSize(
+      preferredSize: Size.fromHeight(compact ? 120 : 72),
+      child: Container(
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(bottom: BorderSide(color: t.hairline)),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1440),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 48),
+                child: compact
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Row(children: [back, const SizedBox(width: 8), title]),
+                          Align(alignment: Alignment.centerRight, child: actions),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          back,
+                          const SizedBox(width: 16),
+                          title,
+                          const Spacer(),
+                          actions,
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   PreferredSizeWidget _buildTopBar(bool compact) {
+    if (context.t.isNotebook) return _buildNotebookTopBar(compact);
     final height = compact ? 112.0 : 76.0;
     final actionLabel = widget.id == null ? 'Publish' : 'Save changes';
     final sectionLabel = widget.id == null ? 'WRITE A STORY' : 'EDIT STORY';
@@ -353,9 +464,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return PreferredSize(
       preferredSize: Size.fromHeight(height),
       child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.paper,
-          border: Border(bottom: BorderSide(color: AppColors.ink, width: 3)),
+        decoration: BoxDecoration(
+          color: context.t.surface,
+          border: Border(bottom: BorderSide(color: context.t.ink, width: 3)),
         ),
         child: Stack(
           children: [
@@ -407,7 +518,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Widget _backButton() {
     return TextButton(
       onPressed: () => _leave(),
-      style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+      style: TextButton.styleFrom(foregroundColor: context.t.ink),
       child: const Text('← Back to the edition'),
     );
   }
@@ -420,6 +531,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           controller: titleController,
           label: 'TITLE',
           hint: 'Add a clear title',
+          inputStyle: context.t.isNotebook
+              ? context.t.headline.copyWith(height: 1.25)
+              : null,
           textInputAction: TextInputAction.next,
           validator: (value) => value == null || value.trim().isEmpty
               ? 'Add a clear title'
@@ -435,8 +549,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         const SizedBox(height: 20),
         BugleTextField(
           controller: contentController,
-          label: 'BODY',
-          hint: 'Every city has a story...',
+          label: context.t.isNotebook ? 'STORY' : 'BODY',
+          hint: context.t.isNotebook
+              ? 'Start writing...'
+              : 'Every city has a story...',
+          inputStyle: context.t.isNotebook
+              ? context.t.bodyLarge.copyWith(fontSize: 18)
+              : null,
           minLines: 12,
           maxLines: 100,
           validator: (value) =>
@@ -457,7 +576,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           const SizedBox(height: 4),
           Text(
             'Up to 3 images, resized automatically.',
-            style: AppTextStyles.caption,
+            style: context.t.caption,
           ),
         ],
         const SizedBox(height: 12),
@@ -471,17 +590,49 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
   }
 
+  /// Frame around a cover picture: hard shadow in Bugle, soft card in Notebook.
+  Widget _coverFrame(Widget child) {
+    final t = context.t;
+    if (t.isNotebook) {
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: t.cardShadow,
+        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(16), child: child),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: t.ink, width: 2),
+        boxShadow: [BoxShadow(color: t.ink, offset: const Offset(4, 4))],
+      ),
+      child: child,
+    );
+  }
+
+  BoxDecoration _plainBox() {
+    final t = context.t;
+    return t.isNotebook
+        ? BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: t.fieldBorder, width: 2),
+          )
+        : BoxDecoration(
+            color: t.surface,
+            border: Border.all(color: t.ink, width: 2),
+          );
+  }
+
   Widget _buildEmptyCover() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
-      ),
+      decoration: _plainBox(),
       child: Column(
         children: [
-          const Icon(Icons.image_outlined, size: 40, color: AppColors.ink),
+          Icon(Icons.image_outlined, size: 40, color: context.t.ink),
           const SizedBox(height: 12),
           BugleButton(
             label: 'Choose a cover image',
@@ -498,14 +649,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.ink, width: 2),
-            boxShadow: const [
-              BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
-            ],
-          ),
-          child: AspectRatio(
+        _coverFrame(
+          AspectRatio(
             aspectRatio: 16 / 9,
             child: Image.memory(selectedImageBytes.first, fit: BoxFit.cover),
           ),
@@ -518,7 +663,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           children: [
             Text(
               '${selectedImageBytes.length} image${selectedImageBytes.length == 1 ? '' : 's'} selected',
-              style: AppTextStyles.caption,
+              style: context.t.caption,
             ),
             BugleButton(
               label: 'Change image',
@@ -544,7 +689,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.ink, width: 1.5),
+                  border: Border.all(color: context.t.ink, width: 1.5),
                 ),
                 child: Image.memory(
                   selectedImageBytes[index],
@@ -564,13 +709,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.paper,
-          border: Border.all(color: AppColors.ink, width: 2),
-        ),
+        decoration: _plainBox(),
         child: Text(
           "Images can't be changed while editing yet.",
-          style: AppTextStyles.caption,
+          style: context.t.caption,
         ),
       );
     }
@@ -578,14 +720,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.ink, width: 2),
-            boxShadow: const [
-              BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
-            ],
-          ),
-          child: AspectRatio(
+        _coverFrame(
+          AspectRatio(
             aspectRatio: 16 / 9,
             child: Image.network(imageUrl, fit: BoxFit.cover),
           ),
@@ -593,9 +729,67 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         const SizedBox(height: 12),
         Text(
           "Images can't be changed while editing yet.",
-          style: AppTextStyles.caption,
+          style: context.t.caption,
         ),
       ],
+    );
+  }
+
+  int get _wordCount => contentController.text
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .length;
+
+  /// Small live preview of how the story will look in the feed (Notebook).
+  Widget _buildMiniPreview() {
+    final t = context.t;
+    final title = titleController.text.trim();
+    final subtitle = subtitleController.text.trim();
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(t.radiusCard),
+        border: Border.all(color: t.hairline),
+        boxShadow: t.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'PREVIEW',
+            style: t.eyebrow.copyWith(
+              color: t.muted,
+              fontSize: 13,
+              letterSpacing: 0.06 * 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (selectedCategory != null)
+            Text(selectedCategory!.toUpperCase(), style: t.eyebrow),
+          const SizedBox(height: 6),
+          Text(
+            title.isEmpty ? 'Your title appears here' : title,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: t.headline.copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
+              color: title.isEmpty ? t.muted : t.ink,
+            ),
+          ),
+          if (subtitle.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: t.body.copyWith(fontSize: 14, color: t.muted),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -604,50 +798,47 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         ? (widget.imageUrl?.isNotEmpty ?? false)
         : selectedImageBytes.isNotEmpty;
 
+    final nb = context.t.isNotebook;
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
-        ],
-      ),
+      padding: EdgeInsets.all(nb ? 22 : 20),
+      decoration: nb
+          ? BoxDecoration(
+              color: context.t.surface,
+              borderRadius: BorderRadius.circular(context.t.radiusCard),
+              border: Border.all(color: context.t.hairline),
+              boxShadow: context.t.cardShadow,
+            )
+          : BoxDecoration(
+              color: context.t.surface,
+              border: Border.all(color: context.t.ink, width: 2),
+              boxShadow: [
+                BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
+              ],
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const BugleEyebrow('STORY SETTINGS'),
-          const SizedBox(height: 12),
-          const BugleWebDivider(),
-          const SizedBox(height: 16),
+          if (!nb) ...[
+            const BugleEyebrow('STORY SETTINGS'),
+            const SizedBox(height: 12),
+            const BugleWebDivider(),
+            const SizedBox(height: 16),
+          ],
           Text(
             'CATEGORY',
-            style: AppTextStyles.eyebrow.copyWith(color: AppColors.ink),
+            style: nb
+                ? context.t.eyebrow.copyWith(
+                    color: context.t.muted,
+                    fontSize: 13,
+                    letterSpacing: 0.06 * 13,
+                  )
+                : context.t.eyebrow.copyWith(color: context.t.ink),
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
             initialValue: selectedCategory,
             hint: const Text('No category'),
-            decoration: const InputDecoration(
-              filled: true,
-              fillColor: AppColors.paper,
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 14,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(6)),
-                borderSide: BorderSide(color: AppColors.ink, width: 1.5),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(6)),
-                borderSide: BorderSide(color: AppColors.ink, width: 1.5),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(6)),
-                borderSide: BorderSide(color: AppColors.spideyBlue, width: 2),
-              ),
-            ),
+            decoration: appFieldDecoration(context),
             items: [
               const DropdownMenuItem<String?>(
                 value: null,
@@ -671,18 +862,23 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             hasTitle: titleController.text.trim().isNotEmpty,
             hasCoverImage: hasCover,
             hasStory: contentController.text.trim().isNotEmpty,
+            hasSubtitle: subtitleController.text.trim().isNotEmpty,
+            hasCategory: selectedCategory != null,
+            hasLongStory: _wordCount >= 150,
           ),
-          const SizedBox(height: 20),
-          BugleButton(
-            label: 'Preview your story',
-            variant: BugleButtonVariant.secondary,
-            onPressed: _showPreview,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Your perspective matters. Make it a good read.',
-            style: AppTextStyles.caption,
-          ),
+          if (!nb) ...[
+            const SizedBox(height: 20),
+            BugleButton(
+              label: 'Preview your story',
+              variant: BugleButtonVariant.secondary,
+              onPressed: _showPreview,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Your perspective matters. Make it a good read.',
+              style: context.t.caption,
+            ),
+          ],
         ],
       ),
     );

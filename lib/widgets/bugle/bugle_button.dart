@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
-
-/// A reusable button styled for The Daily Bugle.
+/// The app's shared button. It reads the active theme, so it is a hard-edged
+/// newspaper button in Bugle and a soft, flat one in Notebook.
 class BugleButton extends StatelessWidget {
   const BugleButton({
     required this.label,
@@ -24,10 +23,12 @@ class BugleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.t;
+    final nb = t.isNotebook;
     final spinnerColor = switch (variant) {
-      BugleButtonVariant.primary => AppColors.paper,
-      BugleButtonVariant.secondary => AppColors.ink,
-      BugleButtonVariant.text => AppColors.spideyBlue,
+      BugleButtonVariant.primary => nb ? Colors.white : t.surface,
+      BugleButtonVariant.secondary => t.ink,
+      BugleButtonVariant.text => t.link,
     };
     final children = <Widget>[
       if (isLoading)
@@ -47,6 +48,10 @@ class BugleButton extends StatelessWidget {
       children: children,
     );
     final callback = isLoading ? null : onPressed;
+    final radius = BorderRadius.circular(nb ? t.radiusButton : 8);
+    const padding = EdgeInsets.symmetric(horizontal: 24, vertical: 12);
+    final notebookPadding = const EdgeInsets.symmetric(horizontal: 22);
+    final minSize = nb ? const Size(44, 48) : null;
 
     final Widget button;
     switch (variant) {
@@ -54,32 +59,36 @@ class BugleButton extends StatelessWidget {
         button = ElevatedButton(
           onPressed: callback,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.spideyRed,
-            foregroundColor: AppColors.paper,
-            elevation: 6,
-            shadowColor: AppColors.ink,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            backgroundColor: t.accent,
+            foregroundColor: nb ? Colors.white : t.surface,
+            disabledBackgroundColor: nb ? t.accent.withValues(alpha: 0.5) : null,
+            disabledForegroundColor: nb ? Colors.white : null,
+            elevation: nb ? 0 : 6,
+            shadowColor: t.ink,
+            minimumSize: minSize,
+            padding: nb ? notebookPadding : padding,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: AppColors.ink, width: 2),
+              borderRadius: radius,
+              side: nb ? BorderSide.none : BorderSide(color: t.ink, width: 2),
             ),
-            textStyle: AppTextStyles.button,
+            textStyle: t.button,
           ),
           child: child,
         );
       case BugleButtonVariant.secondary:
+        final side = nb
+            ? BorderSide(color: t.hairline)
+            : BorderSide(color: t.ink, width: 2);
         button = OutlinedButton(
           onPressed: callback,
           style: OutlinedButton.styleFrom(
-            backgroundColor: AppColors.paper,
-            foregroundColor: AppColors.ink,
-            side: const BorderSide(color: AppColors.ink, width: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: AppColors.ink, width: 2),
-            ),
-            textStyle: AppTextStyles.button,
+            backgroundColor: t.surface,
+            foregroundColor: t.ink,
+            side: side,
+            minimumSize: minSize,
+            padding: nb ? notebookPadding : padding,
+            shape: RoundedRectangleBorder(borderRadius: radius, side: side),
+            textStyle: t.button,
           ),
           child: child,
         );
@@ -87,8 +96,9 @@ class BugleButton extends StatelessWidget {
         button = TextButton(
           onPressed: callback,
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.spideyBlue,
-            textStyle: AppTextStyles.button,
+            foregroundColor: t.link,
+            minimumSize: minSize,
+            textStyle: t.button,
           ),
           child: child,
         );

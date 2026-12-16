@@ -11,7 +11,20 @@ class PostProvider extends ChangeNotifier {
   Map<String, dynamic>? activePost;
 
   int currentPage = 0;
-  final int pageSize = 5;
+  int pageSize = 5;
+
+  /// Number of stories matching the current filters (all pages).
+  int totalCount = 0;
+
+  int get totalPages => totalCount == 0 ? 1 : (totalCount / pageSize).ceil();
+
+  /// Changes how many stories one page holds (the layouts differ per theme).
+  Future<void> setPageSize(int size) async {
+    if (size == pageSize) return;
+    pageSize = size;
+    currentPage = 0;
+    await _fetchSafely();
+  }
 
   /// True when at least one more page exists after [currentPage].
   bool hasMore = false;
@@ -83,21 +96,11 @@ class PostProvider extends ChangeNotifier {
       // Ask for one extra row so we know whether a next page exists.
       final to = from + pageSize;
 
-      var query = _db.from('posts').select();
-      if (categoryFilter != null) {
-        query = query.eq('category', categoryFilter!);
-      }
-      if (searchQuery.isNotEmpty) {
-        // Strip characters that have meaning inside a PostgREST `or` filter.
-        final term = searchQuery.replaceAll(RegExp(r'[,()%*\\]'), ' ').trim();
-        if (term.isNotEmpty) {
-          query = query.or(
-            'title.ilike.%$term%,subtitle.ilike.%$term%,content.ilike.%$term%',
-          );
-        }
-      }
-
-      final rows = await query.order('id', ascending: false).range(from, to);
+      final rows = await _filtered(
+        _db.from('posts').select(),
+      ).order('id', ascending: false).range(from, to);
+      final idRows = await _filtered(_db.from('posts').select('id'));
+      totalCount = idRows.length;
 
       final fetched = rows.map((r) => Map<String, dynamic>.from(r)).toList();
       hasMore = fetched.length > pageSize;
@@ -112,6 +115,24 @@ class PostProvider extends ChangeNotifier {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> _filtered(
+    PostgrestFilterBuilder<List<Map<String, dynamic>>> query,
+  ) {
+    if (categoryFilter != null) {
+      query = query.eq('category', categoryFilter!);
+    }
+    if (searchQuery.isNotEmpty) {
+      // Strip characters that have meaning inside a PostgREST `or` filter.
+      final term = searchQuery.replaceAll(RegExp(r'[,()%*\\]'), ' ').trim();
+      if (term.isNotEmpty) {
+        query = query.or(
+          'title.ilike.%$term%,subtitle.ilike.%$term%,content.ilike.%$term%',
+        );
+      }
+    }
+    return query;
   }
 
   /// Loads a single story by id (used for deep links and refreshes).

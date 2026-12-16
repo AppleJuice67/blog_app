@@ -8,16 +8,17 @@ import 'package:provider/provider.dart';
 import '../constants/story_categories.dart';
 import '../providers/auth_provider.dart';
 import '../providers/post_provider.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_footer.dart';
 import '../widgets/bugle/bugle_nav_bar.dart';
 import '../widgets/bugle/bugle_story_cta.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
+import '../widgets/notebook/notebook_home_parts.dart';
+import '../widgets/notebook/notebook_nav_bar.dart';
 import '../widgets/post_card.dart';
 import '../widgets/web_painter.dart';
+import '../theme/app_theme.dart';
 
 enum _FeedStatus { loading, ready, error }
 
@@ -41,6 +42,22 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchPosts();
     });
+  }
+
+  AppThemeId? _pageSizeFor;
+
+  /// Each theme lays out a different number of stories per page.
+  void _syncPageSize(AppTheme t) {
+    if (_pageSizeFor == t.id) return;
+    final first = _pageSizeFor == null;
+    _pageSizeFor = t.id;
+    final size = t.isNotebook ? 7 : 5;
+    final provider = context.read<PostProvider>();
+    if (first) {
+      provider.pageSize = size; // the first fetch happens after this frame
+    } else {
+      provider.setPageSize(size).then((_) => _afterFeedChange());
+    }
   }
 
   @override
@@ -119,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final postProvider = context.watch<PostProvider>();
     final authProvider = context.watch<AuthProvider>();
+    _syncPageSize(context.t);
     Future<void> onWriteStory() async {
       if (!authProvider.isOwner) return;
       await context.push('/create-post');
@@ -128,8 +146,12 @@ class _HomeScreenState extends State<HomeScreen> {
       } catch (_) {}
     }
 
+    if (context.t.isNotebook) {
+      return _buildNotebook(postProvider, authProvider, onWriteStory);
+    }
+
     return Scaffold(
-      backgroundColor: AppColors.newsprint,
+      backgroundColor: context.t.background,
       body: RefreshIndicator(
         onRefresh: _fetchPosts,
         child: CustomScrollView(
@@ -177,14 +199,167 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: authProvider.isOwner
           ? FloatingActionButton(
               onPressed: onWriteStory,
-              backgroundColor: AppColors.spideyRed,
-              shape: const CircleBorder(
-                side: BorderSide(color: AppColors.ink, width: 2),
+              backgroundColor: context.t.accent,
+              shape: CircleBorder(
+                side: BorderSide(color: context.t.ink, width: 2),
               ),
-              child: const Icon(Icons.add, color: AppColors.paper),
+              child: Icon(Icons.add, color: context.t.surface),
             )
           : null,
     );
+  }
+
+  // ------------------------------------------------------------- Notebook
+
+  Widget _buildNotebook(
+    PostProvider postProvider,
+    AuthProvider authProvider,
+    VoidCallback onWriteStory,
+  ) {
+    final t = context.t;
+    final margin = notebookMargin(context);
+    final showFeatured =
+        postProvider.currentPage == 0 && !postProvider.hasActiveFilters;
+
+    return Scaffold(
+      backgroundColor: t.background,
+      body: RefreshIndicator(
+        onRefresh: _fetchPosts,
+        child: CustomScrollView(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: NotebookNavBar(
+                isLoggedIn: authProvider.isLoggedIn,
+                isOwner: authProvider.isOwner,
+                onStories: _openLatestStories,
+                onWriteStory: onWriteStory,
+                onLogout: authProvider.logout,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kNotebookMaxWidth),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: margin),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const NotebookHero(),
+                        NotebookFilters(
+                          controller: _searchController,
+                          onSearchChanged: _onSearchChanged,
+                          onClearSearch: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                          categories: kStoryCategories,
+                          selected: postProvider.categoryFilter,
+                          onCategory: (category) async {
+                            await postProvider.setCategory(category);
+                            _afterFeedChange();
+                          },
+                        ),
+                        KeyedSubtree(
+                          key: _storiesKey,
+                          child: _buildNotebookFeed(postProvider, showFeatured),
+                        ),
+                        if (postProvider.posts.isNotEmpty &&
+                            postProvider.totalPages > 1)
+                          NotebookPager(
+                            page: postProvider.currentPage,
+                            totalPages: postProvider.totalPages,
+                            onPrevious:
+                                postProvider.currentPage > 0 &&
+                                    !postProvider.isLoading
+                                ? () => _changePage(postProvider.previousPage)
+                                : null,
+                            onNext:
+                                postProvider.hasMore && !postProvider.isLoading
+                                ? () => _changePage(postProvider.nextPage)
+                                : null,
+                          ),
+                        const SizedBox(height: 56),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              fillOverscroll: true,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: kNotebookMaxWidth,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: margin),
+                      child: NotebookFooter(isLoggedIn: authProvider.isLoggedIn),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      floatingActionButton: authProvider.isOwner
+          ? FloatingActionButton(
+              tooltip: 'Write a story',
+              onPressed: onWriteStory,
+              backgroundColor: t.accent,
+              foregroundColor: Colors.white,
+              elevation: 2,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildNotebookFeed(PostProvider postProvider, bool showFeatured) {
+    final t = context.t;
+    if (postProvider.posts.isNotEmpty) {
+      return NotebookStories(
+        posts: postProvider.posts,
+        showFeatured: showFeatured,
+        total: postProvider.totalCount,
+        onRefresh: () => postProvider.fetchPosts(),
+      );
+    }
+
+    final spinner = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 64),
+      child: Center(child: CircularProgressIndicator(color: t.accent)),
+    );
+
+    return switch (_feedStatus) {
+      _FeedStatus.loading => spinner,
+      _FeedStatus.error => NotebookEmptyState(
+        title: "We couldn't load the stories",
+        body: 'Please check your connection and try again.',
+        actionLabel: 'Try again',
+        onAction: _fetchPosts,
+      ),
+      _FeedStatus.ready when postProvider.isLoading => spinner,
+      _FeedStatus.ready when postProvider.hasActiveFilters =>
+        NotebookEmptyState(
+          title: 'No stories match',
+          body: 'Try a different search or category.',
+          actionLabel: 'Clear filters',
+          onAction: _clearFilters,
+        ),
+      _FeedStatus.ready => NotebookEmptyState(
+        title: t.copy.emptyTitle,
+        body: t.copy.emptyBody,
+      ),
+    };
   }
 
   Widget _buildFeed(
@@ -201,9 +376,9 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
           children: [
-            const CircularProgressIndicator(color: AppColors.spideyRed),
+            CircularProgressIndicator(color: context.t.accent),
             const SizedBox(height: 12),
-            Text('Waking up the Daily Bugle…', style: AppTextStyles.body),
+            Text('Waking up the Daily Bugle…', style: context.t.body),
           ],
         ),
       ),
@@ -214,34 +389,34 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               "We couldn't reach the newsstand.",
               textAlign: TextAlign.center,
-              style: AppTextStyles.headline,
+              style: context.t.headline,
             ),
             const SizedBox(height: 8),
             Text(
               'Please check your connection and try again.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.body,
+              style: context.t.body,
             ),
             const SizedBox(height: 16),
             BugleButton(label: 'Retry', onPressed: _fetchPosts),
           ],
         ),
       ),
-      _FeedStatus.ready when postProvider.isLoading => const Padding(
+      _FeedStatus.ready when postProvider.isLoading => Padding(
         padding: EdgeInsets.symmetric(vertical: 48),
         child: Center(
-          child: CircularProgressIndicator(color: AppColors.spideyRed),
+          child: CircularProgressIndicator(color: context.t.accent),
         ),
       ),
       _FeedStatus.ready when postProvider.hasActiveFilters => Padding(
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
           children: [
-            Text('No stories match.', style: AppTextStyles.headline),
+            Text('No stories match.', style: context.t.headline),
             const SizedBox(height: 8),
             Text(
               'Try a different search or category.',
-              style: AppTextStyles.body,
+              style: context.t.body,
             ),
             const SizedBox(height: 16),
             BugleButton(
@@ -256,9 +431,9 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
           children: [
-            Text('No stories yet.', style: AppTextStyles.headline),
+            Text('No stories yet.', style: context.t.headline),
             const SizedBox(height: 8),
-            Text('The first edition is on its way.', style: AppTextStyles.body),
+            Text('The first edition is on its way.', style: context.t.body),
           ],
         ),
       ),
@@ -278,12 +453,12 @@ class _HomeScreenState extends State<HomeScreen> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Search the archives…',
-              prefixIcon: const Icon(Icons.search, color: AppColors.ink),
+              prefixIcon: Icon(Icons.search, color: context.t.ink),
               suffixIcon: _searchController.text.isEmpty
                   ? null
                   : IconButton(
                       tooltip: 'Clear search',
-                      icon: const Icon(Icons.close, color: AppColors.ink),
+                      icon: Icon(Icons.close, color: context.t.ink),
                       onPressed: () {
                         _searchController.clear();
                         _onSearchChanged('');
@@ -291,19 +466,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                     ),
               filled: true,
-              fillColor: AppColors.paper,
+              fillColor: context.t.surface,
               contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              border: const OutlineInputBorder(
+              border: OutlineInputBorder(
                 borderRadius: BorderRadius.zero,
-                borderSide: BorderSide(color: AppColors.ink, width: 2),
+                borderSide: BorderSide(color: context.t.ink, width: 2),
               ),
-              enabledBorder: const OutlineInputBorder(
+              enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.zero,
-                borderSide: BorderSide(color: AppColors.ink, width: 2),
+                borderSide: BorderSide(color: context.t.ink, width: 2),
               ),
-              focusedBorder: const OutlineInputBorder(
+              focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.zero,
-                borderSide: BorderSide(color: AppColors.spideyBlue, width: 2),
+                borderSide: BorderSide(color: context.t.link, width: 2),
               ),
             ),
           ),
@@ -317,16 +492,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   label: Text((category ?? 'All').toUpperCase()),
                   selected: selected == category,
                   showCheckmark: false,
-                  selectedColor: AppColors.spideyRed,
-                  backgroundColor: AppColors.paper,
-                  shape: const RoundedRectangleBorder(
-                    side: BorderSide(color: AppColors.ink, width: 1.5),
+                  selectedColor: context.t.accent,
+                  backgroundColor: context.t.surface,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: context.t.ink, width: 1.5),
                   ),
-                  labelStyle: AppTextStyles.button.copyWith(
+                  labelStyle: context.t.button.copyWith(
                     fontSize: 15,
                     color: selected == category
-                        ? AppColors.paper
-                        : AppColors.ink,
+                        ? context.t.surface
+                        : context.t.ink,
                   ),
                   onSelected: (_) async {
                     await postProvider.setCategory(category);
@@ -344,10 +519,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       margin: const EdgeInsets.only(top: 24, bottom: 40),
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
+        color: context.t.surface,
+        border: Border.all(color: context.t.ink, width: 2),
+        boxShadow: [
+          BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
         ],
       ),
       child: Stack(
@@ -365,9 +540,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 20),
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border.symmetric(
-                      horizontal: BorderSide(color: AppColors.ink, width: 2),
+                      horizontal: BorderSide(color: context.t.ink, width: 2),
                     ),
                   ),
                   child: LayoutBuilder(
@@ -378,17 +553,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (constraints.maxWidth < 440) {
                         return Column(
                           children: [
-                            Text(date, style: AppTextStyles.caption),
+                            Text(date, style: context.t.caption),
                             const SizedBox(height: 4),
-                            Text('PRICE 50¢', style: AppTextStyles.caption),
+                            Text('PRICE 50¢', style: context.t.caption),
                           ],
                         );
                       }
                       return Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(date, style: AppTextStyles.caption),
-                          Text('PRICE 50¢', style: AppTextStyles.caption),
+                          Text(date, style: context.t.caption),
+                          Text('PRICE 50¢', style: context.t.caption),
                         ],
                       );
                     },
@@ -398,13 +573,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   'Stay curious.',
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.display,
+                  style: context.t.display,
                 ),
                 Text(
                   'Read beyond the headline.',
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.display.copyWith(
-                    color: AppColors.spideyRed,
+                  style: context.t.display.copyWith(
+                    color: context.t.accent,
                   ),
                 ),
               ],
@@ -549,10 +724,10 @@ class _HomeScreenState extends State<HomeScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Explore all stories', style: AppTextStyles.headline),
+                  Text('Explore all stories', style: context.t.headline),
                   Text(
                     'Page ${postProvider.currentPage + 1}',
-                    style: AppTextStyles.caption,
+                    style: context.t.caption,
                   ),
                   const SizedBox(height: 12),
                   controls,
@@ -568,11 +743,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         'Explore all stories',
-                        style: AppTextStyles.headline,
+                        style: context.t.headline,
                       ),
                       Text(
                         'Page ${postProvider.currentPage + 1}',
-                        style: AppTextStyles.caption,
+                        style: context.t.caption,
                       ),
                     ],
                   ),

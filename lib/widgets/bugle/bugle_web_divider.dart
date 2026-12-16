@@ -1,21 +1,22 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
-import '../../theme/app_colors.dart';
 
 /// Separates content with a subtle line and web motif.
 class BugleWebDivider extends StatelessWidget {
-  const BugleWebDivider({this.color = AppColors.hairline, super.key});
+  const BugleWebDivider({this.color, super.key});
 
-  final Color color;
+  /// Defaults to the active theme's hairline colour.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
       height: 16,
-      child: CustomPaint(painter: _BugleWebDividerPainter(color)),
+      child: CustomPaint(painter: _BugleWebDividerPainter(color ?? context.t.hairline)),
     );
   }
 }

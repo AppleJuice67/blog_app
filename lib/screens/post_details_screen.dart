@@ -8,8 +8,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/post_provider.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../utils/read_time.dart';
 import '../utils/server_time.dart';
 import '../widgets/bugle/bugle_button.dart';
@@ -18,9 +16,12 @@ import '../widgets/bugle/bugle_footer.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_related_stories.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
+import '../widgets/gallery/post_gallery.dart';
+import '../widgets/notebook/notebook_story_view.dart';
 import '../widgets/web_painter.dart';
 import 'create_post_screen.dart';
 import 'not_found_screen.dart';
+import '../theme/app_theme.dart';
 
 class PostDetailsScreen extends StatefulWidget {
   final int postId;
@@ -40,8 +41,6 @@ enum _LoadState { loading, ready, notFound, error }
 class _PostDetailsScreenState extends State<PostDetailsScreen> {
   List<String> imageUrls = [];
   final ScrollController scrollController = ScrollController();
-  final PageController _imagePageController = PageController();
-  int _currentImageIndex = 0;
   _LoadState _state = _LoadState.loading;
 
   @override
@@ -59,7 +58,6 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
   @override
   void dispose() {
-    _imagePageController.dispose();
     scrollController.dispose();
     super.dispose();
   }
@@ -118,6 +116,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
     if (_state == _LoadState.notFound) {
       return const NotFoundScreen(
+        kind: NotFoundKind.story,
         headline: 'This story has been pulled.',
         message: 'It may have been deleted, or the link is wrong.',
       );
@@ -125,7 +124,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
     if (post == null) {
       return Scaffold(
-        backgroundColor: AppColors.newsprint,
+        backgroundColor: context.t.background,
         appBar: _buildTopBar(null),
         body: Center(
           child: _state == _LoadState.error
@@ -136,12 +135,12 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     children: [
                       Text(
                         "We couldn't load this story.",
-                        style: AppTextStyles.headline,
+                        style: context.t.headline,
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Please check your connection and try again.',
-                        style: AppTextStyles.body,
+                        style: context.t.body,
                       ),
                       const SizedBox(height: 16),
                       BugleButton(
@@ -154,7 +153,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     ],
                   ),
                 )
-              : const CircularProgressIndicator(color: AppColors.spideyRed),
+              : CircularProgressIndicator(color: context.t.accent),
         ),
       );
     }
@@ -164,8 +163,35 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         .take(3)
         .toList();
 
+    if (context.t.isNotebook) {
+      final auth = context.watch<AuthProvider>();
+      return Scaffold(
+        backgroundColor: context.t.background,
+        body: RefreshIndicator(
+          onRefresh: _load,
+          child: SingleChildScrollView(
+            controller: scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: NotebookStoryView(
+              post: post,
+              imageUrls: imageUrls,
+              related: relatedPosts,
+              isLoggedIn: auth.isLoggedIn,
+              isOwner: auth.isOwner,
+              onBack: _goBack,
+              onShare: () => _shareStory(post),
+              onEdit: () => _editStory(post),
+              onDelete: _deleteStory,
+              onWriteStory: () => context.push('/create-post'),
+              onLogout: auth.logout,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: AppColors.newsprint,
+      backgroundColor: context.t.background,
       appBar: _buildTopBar(post),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -216,9 +242,9 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     return PreferredSize(
       preferredSize: const Size.fromHeight(72),
       child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.paper,
-          border: Border(bottom: BorderSide(color: AppColors.ink, width: 3)),
+        decoration: BoxDecoration(
+          color: context.t.surface,
+          border: Border(bottom: BorderSide(color: context.t.ink, width: 3)),
         ),
         child: Stack(
           children: [
@@ -239,7 +265,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                         TextButton(
                           onPressed: _goBack,
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.ink,
+                            foregroundColor: context.t.ink,
                           ),
                           child: const Text('← Back to stories'),
                         ),
@@ -247,14 +273,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                         if (isOwner) ...[
                           IconButton(
                             tooltip: 'Edit story',
-                            icon: const Icon(Icons.edit, color: AppColors.ink),
+                            icon: Icon(Icons.edit, color: context.t.ink),
                             onPressed: () => _editStory(post),
                           ),
                           IconButton(
                             tooltip: 'Delete story',
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete,
-                              color: AppColors.spideyRed,
+                              color: context.t.accent,
                             ),
                             onPressed: _deleteStory,
                           ),
@@ -298,21 +324,30 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.newsprint,
-        shape: const RoundedRectangleBorder(
-          side: BorderSide(color: AppColors.ink, width: 2),
+        backgroundColor: context.t.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            context.t.isNotebook ? context.t.radiusCard : 0,
+          ),
+          side: BorderSide(
+            color: context.t.isNotebook ? context.t.hairline : context.t.ink,
+            width: context.t.isNotebook ? 1 : 2,
+          ),
         ),
-        title: Text('REDACT STORY?', style: AppTextStyles.headline),
+        title: Text(
+          context.t.isNotebook ? 'Delete this story?' : 'REDACT STORY?',
+          style: context.t.headline,
+        ),
         content: const Text('This will permanently delete this story.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+            style: TextButton.styleFrom(foregroundColor: context.t.ink),
             child: const Text('CANCEL'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.spideyRed),
+            style: TextButton.styleFrom(foregroundColor: context.t.accent),
             child: const Text('DELETE'),
           ),
         ],
@@ -352,8 +387,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final username = post['username'] as String?;
     final category = (post['category'] as String?)?.trim();
     final metadata = [
-      if (username != null) 'By $username',
-      if (date != null) date,
+      ?username == null ? null : 'By $username',
+      ?date,
       '${readMinutes(content)} min read',
     ].join('  ·  ');
     final titleSize = MediaQuery.sizeOf(context).width < 600 ? 34.0 : 48.0;
@@ -372,14 +407,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
               ],
               SelectableText(
                 (post['title'] as String?) ?? '',
-                style: AppTextStyles.display.copyWith(
+                style: context.t.display.copyWith(
                   fontSize: titleSize,
                   height: 1.05,
                 ),
               ),
               if (((post['subtitle'] as String?) ?? '').isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(post['subtitle'], style: AppTextStyles.bodyLarge),
+                Text(post['subtitle'], style: context.t.bodyLarge),
               ],
               const SizedBox(height: 16),
               Wrap(
@@ -387,12 +422,12 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  Text(metadata, style: AppTextStyles.caption),
+                  Text(metadata, style: context.t.caption),
                   TextButton.icon(
                     onPressed: () => _shareStory(post),
                     icon: const Icon(Icons.share, size: 16),
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.spideyBlue,
+                      foregroundColor: context.t.link,
                     ),
                     label: const Text('Share'),
                   ),
@@ -407,94 +442,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     );
   }
 
-  Widget _buildGallery() {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 20),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.ink, width: 2),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
-        ],
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 460),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                PageView.builder(
-                  controller: _imagePageController,
-                  onPageChanged: (index) {
-                    setState(() {
-                      _currentImageIndex = index;
-                    });
-                  },
-                  itemCount: imageUrls.length,
-                  itemBuilder: (context, index) {
-                    return GestureDetector(
-                      onTap: () => _showFullScreenImage(
-                        context,
-                        imageUrls,
-                        index,
-                        'gallery_image',
-                      ),
-                      child: Hero(
-                        tag: 'gallery_image_$index',
-                        child: Image.network(
-                          imageUrls[index],
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progress) =>
-                              progress == null
-                              ? child
-                              : Container(
-                                  color: Colors.grey.shade200,
-                                  child: const Center(
-                                    child: CircularProgressIndicator(
-                                      color: AppColors.spideyRed,
-                                    ),
-                                  ),
-                                ),
-                          errorBuilder: (context, error, stackTrace) =>
-                              Container(
-                                color: Colors.grey.shade200,
-                                child: const Icon(
-                                  Icons.broken_image,
-                                  color: AppColors.ink,
-                                ),
-                              ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                if (imageUrls.length > 1)
-                  Positioned(
-                    bottom: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      color: AppColors.spideyBlue,
-                      child: Text(
-                        '${_currentImageIndex + 1} OF ${imageUrls.length} PHOTOS',
-                        style: const TextStyle(
-                          color: AppColors.paper,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildGallery() => PostGallery(urls: imageUrls);
 
   Widget _buildArticleBody(Map<String, dynamic> post) {
     return Center(
@@ -507,10 +455,10 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
             child: SelectableText(
               (post['content'] as String?) ?? '',
               textAlign: TextAlign.start,
-              style: AppTextStyles.bodyLarge.copyWith(
+              style: context.t.bodyLarge.copyWith(
                 fontSize: 18,
                 height: 1.7,
-                color: AppColors.ink,
+                color: context.t.ink,
               ),
             ),
           ),
@@ -521,47 +469,5 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
   void _openRelatedStory(Map<String, dynamic> post) {
     context.pushReplacement('/post/${post['id']}', extra: post);
-  }
-
-  void _showFullScreenImage(
-    BuildContext context,
-    List<String> urls,
-    int initialIndex,
-    String tagPrefix,
-  ) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (context) => Scaffold(
-          backgroundColor: AppColors.ink,
-          appBar: AppBar(
-            backgroundColor: AppColors.ink,
-            foregroundColor: AppColors.paper,
-            elevation: 0,
-          ),
-          body: PageView.builder(
-            itemCount: urls.length,
-            controller: PageController(initialPage: initialIndex),
-            itemBuilder: (context, index) {
-              return InteractiveViewer(
-                minScale: 0.5,
-                maxScale: 4,
-                child: Center(
-                  child: Hero(
-                    tag: '${tagPrefix}_$index',
-                    child: Image.network(
-                      urls[index],
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
   }
 }

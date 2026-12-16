@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_text_field.dart';
+import '../widgets/notebook/notebook_home_parts.dart';
+import '../widgets/notebook/notebook_nav_bar.dart';
 import '../widgets/web_painter.dart';
+import '../theme/app_theme.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -23,6 +25,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final passwordController = TextEditingController();
   bool _isLoading = false;
 
+  /// Notebook shows sign-in problems inline, under the fields.
+  String? _error;
+
   @override
   void dispose() {
     emailController.dispose();
@@ -32,8 +37,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.t.isNotebook) return _buildNotebook(context);
+
     return Scaffold(
-      backgroundColor: AppColors.newsprint,
+      backgroundColor: context.t.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -66,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Expanded(
             flex: 55,
             child: Container(
-              color: AppColors.newsprint,
+              color: context.t.background,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return SingleChildScrollView(
@@ -117,7 +124,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _buildCompactHeader(),
         Container(
           width: double.infinity,
-          color: AppColors.newsprint,
+          color: context.t.background,
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           child: Center(
             child: ConstrainedBox(
@@ -145,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       height: 72,
       width: double.infinity,
-      color: AppColors.spideyRed,
+      color: context.t.accent,
       child: Stack(
         children: [
           Positioned.fill(
@@ -165,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildEditorialPanel() {
     return Container(
-      color: AppColors.spideyRed,
+      color: context.t.accent,
       child: Stack(
         children: [
           Positioned.fill(
@@ -179,15 +186,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   const BugleLogo(light: true, size: 32),
                   const SizedBox(height: 96),
-                  const BugleEyebrow(
+                  BugleEyebrow(
                     "THE DAILY BUGLE  /  EDITOR'S DESK",
-                    color: AppColors.paper,
+                    color: context.t.surface,
                   ),
                   const SizedBox(height: 18),
                   Text(
                     'The next edition starts here.',
-                    style: AppTextStyles.bodyLarge.copyWith(
-                      color: AppColors.paper,
+                    style: context.t.bodyLarge.copyWith(
+                      color: context.t.surface,
                       fontSize: 42,
                       fontWeight: FontWeight.w600,
                       height: 1.08,
@@ -196,8 +203,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 20),
                   Text(
                     'Sign in to write, edit and publish stories.',
-                    style: AppTextStyles.body.copyWith(
-                      color: AppColors.paper,
+                    style: context.t.body.copyWith(
+                      color: context.t.surface,
                       fontSize: 17,
                       height: 1.55,
                     ),
@@ -218,9 +225,9 @@ class _LoginScreenState extends State<LoginScreen> {
       label: const Text('Back to the edition'),
       style: TextButton.styleFrom(
         alignment: Alignment.centerLeft,
-        foregroundColor: AppColors.mutedText,
+        foregroundColor: context.t.muted,
         padding: EdgeInsets.zero,
-        textStyle: AppTextStyles.body.copyWith(fontSize: 14),
+        textStyle: context.t.body.copyWith(fontSize: 14),
       ),
     );
   }
@@ -230,11 +237,11 @@ class _LoginScreenState extends State<LoginScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: Border.all(color: AppColors.ink, width: 2),
+        color: context.t.surface,
+        border: Border.all(color: context.t.ink, width: 2),
         borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(color: AppColors.ink, offset: Offset(4, 4), blurRadius: 0),
+        boxShadow: [
+          BoxShadow(color: context.t.ink, offset: Offset(4, 4), blurRadius: 0),
         ],
       ),
       child: Column(
@@ -245,8 +252,8 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 12),
           Text(
             'Welcome back,\neditor.',
-            style: AppTextStyles.bodyLarge.copyWith(
-              color: AppColors.ink,
+            style: context.t.bodyLarge.copyWith(
+              color: context.t.ink,
               fontSize: 40,
               fontWeight: FontWeight.w600,
               height: 1.08,
@@ -255,8 +262,8 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 12),
           Text(
             'Sign in to manage your stories.',
-            style: AppTextStyles.body.copyWith(
-              color: AppColors.mutedText,
+            style: context.t.body.copyWith(
+              color: context.t.muted,
               fontSize: 16,
             ),
           ),
@@ -280,7 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: TextButton(
               onPressed: _forgotPassword,
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.spideyRed,
+                foregroundColor: context.t.accent,
                 padding: EdgeInsets.zero,
               ),
               child: const Text('Forgot password?'),
@@ -296,6 +303,152 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildNotebook(BuildContext context) {
+    final t = context.t;
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final margin = notebookMargin(context);
+
+    return Scaffold(
+      backgroundColor: t.background,
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
+          children: [
+            NotebookNavBar(
+              isLoggedIn: false,
+              isOwner: false,
+              onStories: () => context.go('/'),
+              onWriteStory: () {},
+              onLogout: () {},
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, wide ? 88 : 32, 20, 48),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(wide ? 40 : 24),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(t.radiusFeatured),
+                      border: Border.all(color: t.hairline),
+                      boxShadow: t.cardShadow,
+                    ),
+                    child: AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              t.copy.loginTitle,
+                              style: t.headline.copyWith(
+                                fontSize: 32,
+                                height: 1.1,
+                                letterSpacing: -0.02 * 32,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Only the author can sign in to write and edit stories.',
+                            style: t.body.copyWith(fontSize: 15, color: t.muted),
+                          ),
+                          const SizedBox(height: 20),
+                          BugleTextField(
+                            controller: emailController,
+                            label: 'Email',
+                            hint: 'you@example.com',
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                          ),
+                          const SizedBox(height: 20),
+                          BugleTextField(
+                            controller: passwordController,
+                            label: 'Password',
+                            hint: 'Your password',
+                            obscure: true,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _submitLogin(),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _forgotPassword,
+                              style: TextButton.styleFrom(
+                                foregroundColor: t.link,
+                                minimumSize: const Size(44, 44),
+                              ),
+                              child: const Text('Forgot password?'),
+                            ),
+                          ),
+                          if (_error != null) ...[
+                            Semantics(
+                              liveRegion: true,
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: t.errorBackground,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  _error!,
+                                  style: t.caption.copyWith(color: t.error),
+                                ),
+                              ),
+                            ),
+                          ],
+                          BugleButton(
+                            label: 'Sign in',
+                            expanded: true,
+                            isLoading: _isLoading,
+                            onPressed: _submitLogin,
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton(
+                            onPressed: () =>
+                                context.canPop() ? context.pop() : context.go('/'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: t.link,
+                              minimumSize: const Size(44, 44),
+                              textStyle: t.button.copyWith(
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
+                              ),
+                            ),
+                            child: Text(t.copy.backLink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: margin),
+              child: NotebookFooter(isLoggedIn: false),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Reports a sign-in problem: inline in Notebook, a snack bar in Bugle.
+  void _problem(String message) {
+    if (context.t.isNotebook) {
+      setState(() => _error = message);
+    } else {
+      _toast(message);
+    }
   }
 
   void _toast(String message) {
@@ -329,16 +482,17 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = emailController.text.trim();
     final password = passwordController.text;
     if (!_validEmail(email)) {
-      _toast('Please enter a valid email address.');
+      _problem('Please enter a valid email address.');
       return;
     }
     if (password.isEmpty) {
-      _toast('Please enter your password.');
+      _problem('Please enter your password.');
       return;
     }
 
     setState(() {
       _isLoading = true;
+      _error = null;
     });
 
     try {
@@ -355,7 +509,8 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      _toast(AuthProvider.friendlyError(e));
+      final wrong = e is AuthException && e.message.toLowerCase().contains('invalid login');
+      _problem(wrong ? context.t.copy.loginError : AuthProvider.friendlyError(e));
     } finally {
       if (mounted) {
         setState(() {
