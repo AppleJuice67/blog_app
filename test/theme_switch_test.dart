@@ -44,9 +44,12 @@ void main() {
     });
   });
 
-  group('ThemeSelector', () {
+  group('theme picker', () {
     Future<ThemeController> pump(WidgetTester tester, AppThemeId start) async {
       SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final controller = ThemeController(initial: start);
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
@@ -62,38 +65,45 @@ void main() {
       return controller;
     }
 
-    testWidgets('shows both options and switches on tap', (tester) async {
-      final c = await pump(tester, AppThemeId.notebook);
-      expect(find.text('RL Notes'), findsOneWidget);
+    testWidgets('button opens a picker with both preview cards', (tester) async {
+      await pump(tester, AppThemeId.notebook);
+      expect(find.text('Choose a look'), findsNothing);
+      await tester.tap(find.text('Theme'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose a look'), findsOneWidget);
+      expect(find.text('RL Notes'), findsWidgets);
+      expect(find.text('Daily Bugle'), findsNothing); // only the card name
       expect(find.text('Bugle'), findsOneWidget);
+    });
 
+    testWidgets('choosing a card switches and closes the picker', (tester) async {
+      final c = await pump(tester, AppThemeId.notebook);
+      await tester.tap(find.text('Theme'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Bugle'));
       await tester.pumpAndSettle();
       expect(c.id, AppThemeId.bugle);
-      expect(find.text('BUGLE'), findsOneWidget); // Bugle styling
-
-      await tester.tap(find.text('RL NOTES'));
-      await tester.pumpAndSettle();
-      expect(c.id, AppThemeId.notebook);
+      expect(find.text('Choose a look'), findsNothing);
+      expect(find.text('THEME'), findsOneWidget); // Bugle styling
     });
 
-    testWidgets('has spoken labels and 44px targets', (tester) async {
+    testWidgets('spoken labels and 44px target', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, AppThemeId.notebook);
+      expect(tester.getSize(find.bySemanticsLabel('Change theme')).height, greaterThanOrEqualTo(44));
+      await tester.tap(find.text('Theme'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('RL Notes theme, current'), findsOneWidget);
       expect(find.bySemanticsLabel('Bugle theme'), findsOneWidget);
-      expect(find.bySemanticsLabel('RL Notes theme'), findsOneWidget);
-      final size = tester.getSize(find.bySemanticsLabel('Bugle theme'));
-      expect(size.height, greaterThanOrEqualTo(44));
       handle.dispose();
     });
 
-    testWidgets('works from the keyboard', (tester) async {
-      final c = await pump(tester, AppThemeId.notebook);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab); // RL Notes
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Bugle
+    testWidgets('keyboard: Tab to the button and Enter opens it', (tester) async {
+      await pump(tester, AppThemeId.notebook);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(c.id, AppThemeId.bugle);
+      expect(find.text('Choose a look'), findsOneWidget);
     });
   });
 }
