@@ -14,6 +14,8 @@ import '../widgets/bugle/bugle_footer.dart';
 import '../widgets/bugle/bugle_nav_bar.dart';
 import '../widgets/bugle/bugle_story_cta.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
+import '../widgets/notebook/notebook_home_parts.dart';
+import '../widgets/notebook/notebook_nav_bar.dart';
 import '../widgets/post_card.dart';
 import '../widgets/web_painter.dart';
 import '../theme/app_theme.dart';
@@ -40,6 +42,22 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchPosts();
     });
+  }
+
+  AppThemeId? _pageSizeFor;
+
+  /// Each theme lays out a different number of stories per page.
+  void _syncPageSize(AppTheme t) {
+    if (_pageSizeFor == t.id) return;
+    final first = _pageSizeFor == null;
+    _pageSizeFor = t.id;
+    final size = t.isNotebook ? 7 : 5;
+    final provider = context.read<PostProvider>();
+    if (first) {
+      provider.pageSize = size; // the first fetch happens after this frame
+    } else {
+      provider.setPageSize(size).then((_) => _afterFeedChange());
+    }
   }
 
   @override
@@ -118,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final postProvider = context.watch<PostProvider>();
     final authProvider = context.watch<AuthProvider>();
+    _syncPageSize(context.t);
     Future<void> onWriteStory() async {
       if (!authProvider.isOwner) return;
       await context.push('/create-post');
@@ -125,6 +144,10 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         await postProvider.fetchPosts();
       } catch (_) {}
+    }
+
+    if (context.t.isNotebook) {
+      return _buildNotebook(postProvider, authProvider, onWriteStory);
     }
 
     return Scaffold(
@@ -184,6 +207,159 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           : null,
     );
+  }
+
+  // ------------------------------------------------------------- Notebook
+
+  Widget _buildNotebook(
+    PostProvider postProvider,
+    AuthProvider authProvider,
+    VoidCallback onWriteStory,
+  ) {
+    final t = context.t;
+    final margin = notebookMargin(context);
+    final showFeatured =
+        postProvider.currentPage == 0 && !postProvider.hasActiveFilters;
+
+    return Scaffold(
+      backgroundColor: t.background,
+      body: RefreshIndicator(
+        onRefresh: _fetchPosts,
+        child: CustomScrollView(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: NotebookNavBar(
+                isLoggedIn: authProvider.isLoggedIn,
+                isOwner: authProvider.isOwner,
+                onStories: _openLatestStories,
+                onWriteStory: onWriteStory,
+                onLogout: authProvider.logout,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kNotebookMaxWidth),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: margin),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const NotebookHero(),
+                        NotebookFilters(
+                          controller: _searchController,
+                          onSearchChanged: _onSearchChanged,
+                          onClearSearch: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                          categories: kStoryCategories,
+                          selected: postProvider.categoryFilter,
+                          onCategory: (category) async {
+                            await postProvider.setCategory(category);
+                            _afterFeedChange();
+                          },
+                        ),
+                        KeyedSubtree(
+                          key: _storiesKey,
+                          child: _buildNotebookFeed(postProvider, showFeatured),
+                        ),
+                        if (postProvider.posts.isNotEmpty &&
+                            postProvider.totalPages > 1)
+                          NotebookPager(
+                            page: postProvider.currentPage,
+                            totalPages: postProvider.totalPages,
+                            onPrevious:
+                                postProvider.currentPage > 0 &&
+                                    !postProvider.isLoading
+                                ? () => _changePage(postProvider.previousPage)
+                                : null,
+                            onNext:
+                                postProvider.hasMore && !postProvider.isLoading
+                                ? () => _changePage(postProvider.nextPage)
+                                : null,
+                          ),
+                        const SizedBox(height: 56),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              fillOverscroll: true,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: kNotebookMaxWidth,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: margin),
+                      child: NotebookFooter(isLoggedIn: authProvider.isLoggedIn),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      floatingActionButton: authProvider.isOwner
+          ? FloatingActionButton(
+              tooltip: 'Write a story',
+              onPressed: onWriteStory,
+              backgroundColor: t.accent,
+              foregroundColor: Colors.white,
+              elevation: 2,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildNotebookFeed(PostProvider postProvider, bool showFeatured) {
+    final t = context.t;
+    if (postProvider.posts.isNotEmpty) {
+      return NotebookStories(
+        posts: postProvider.posts,
+        showFeatured: showFeatured,
+        total: postProvider.totalCount,
+        onRefresh: () => postProvider.fetchPosts(),
+      );
+    }
+
+    final spinner = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 64),
+      child: Center(child: CircularProgressIndicator(color: t.accent)),
+    );
+
+    return switch (_feedStatus) {
+      _FeedStatus.loading => spinner,
+      _FeedStatus.error => NotebookEmptyState(
+        title: "We couldn't load the stories",
+        body: 'Please check your connection and try again.',
+        actionLabel: 'Try again',
+        onAction: _fetchPosts,
+      ),
+      _FeedStatus.ready when postProvider.isLoading => spinner,
+      _FeedStatus.ready when postProvider.hasActiveFilters =>
+        NotebookEmptyState(
+          title: 'No stories match',
+          body: 'Try a different search or category.',
+          actionLabel: 'Clear filters',
+          onAction: _clearFilters,
+        ),
+      _FeedStatus.ready => NotebookEmptyState(
+        title: t.copy.emptyTitle,
+        body: t.copy.emptyBody,
+      ),
+    };
   }
 
   Widget _buildFeed(

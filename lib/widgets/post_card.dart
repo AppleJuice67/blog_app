@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
 
-import '../providers/auth_provider.dart';
-import '../providers/post_provider.dart';
-import '../screens/create_post_screen.dart';
 import '../utils/read_time.dart';
 import '../utils/server_time.dart';
 import 'bugle/bugle_eyebrow.dart';
+import 'owner_actions.dart';
 import '../theme/app_theme.dart';
 
 class PostCard extends StatelessWidget {
@@ -189,99 +185,16 @@ class PostCard extends StatelessWidget {
             'Read the story →',
             style: context.t.button.copyWith(color: context.t.link),
           ),
-          if (context.watch<AuthProvider>().isOwner)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      Icons.edit,
-                      size: 16,
-                      color: context.t.ink,
-                    ),
-                    onPressed: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => CreatePostScreen(
-                            id: id,
-                            title: title,
-                            subtitle: subtitle,
-                            content: content,
-                            imageUrl: imageUrl,
-                            category: category,
-                            allowReactions: allowReactions,
-                          ),
-                        ),
-                      );
-                      if (!context.mounted) return;
-                      onRefresh();
-                    },
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      Icons.delete,
-                      size: 16,
-                      color: context.t.accent,
-                    ),
-                    onPressed: () async {
-                      final confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          backgroundColor: context.t.background,
-                          shape: RoundedRectangleBorder(
-                            side: BorderSide(color: context.t.ink, width: 2),
-                          ),
-                          title: Text(
-                            'REDACT STORY?',
-                            style: GoogleFonts.bebasNeue(fontSize: 24),
-                          ),
-                          content: const Text(
-                            'This action will permanently delete this article.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, false),
-                              child: Text(
-                                'CANCEL',
-                                style: TextStyle(color: context.t.ink),
-                              ),
-                            ),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: context.t.ink,
-                              ),
-                              onPressed: () => Navigator.pop(context, true),
-                              child: const Text('DELETE'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (!context.mounted) return;
-                      if (confirm == true) {
-                        final messenger = ScaffoldMessenger.of(context);
-                        try {
-                          await context.read<PostProvider>().deletePost(id);
-                          messenger.showSnackBar(
-                            const SnackBar(content: Text('Story deleted.')),
-                          );
-                        } catch (_) {
-                          messenger.showSnackBar(
-                            const SnackBar(
-                              content: Text('Could not delete the story.'),
-                            ),
-                          );
-                        }
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
+          OwnerActions(
+            id: id,
+            title: title,
+            subtitle: subtitle,
+            content: content,
+            imageUrl: imageUrl,
+            category: category,
+            allowReactions: allowReactions,
+            onRefresh: onRefresh,
+          ),
         ],
       ),
     );

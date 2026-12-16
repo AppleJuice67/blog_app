@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
+import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'providers/auth_provider.dart';
 import 'providers/post_provider.dart';
@@ -23,7 +24,13 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ThemeController()),
+        ChangeNotifierProvider(
+          create: (_) => ThemeController(
+            initial: AppThemeId.fromName(
+              const String.fromEnvironment('APP_THEME'),
+            ),
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
 
         ChangeNotifierProvider(create: (_) => PostProvider()),
@@ -41,7 +48,7 @@ class MyApp extends StatelessWidget {
     final theme = context.watch<ThemeController>().theme;
     return MaterialApp.router(
       routerConfig: appRouter,
-      title: 'The Daily Bugle',
+      title: theme.isNotebook ? 'Notebook' : 'The Daily Bugle',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         dragDevices: {

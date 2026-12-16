@@ -34,10 +34,10 @@ void main() {
   }, (error, stack) {});
 
   group('AppThemeId', () {
-    test('unknown or missing names fall back to Bugle', () {
-      expect(AppThemeId.fromName(null), AppThemeId.bugle);
-      expect(AppThemeId.fromName('nonsense'), AppThemeId.bugle);
-      expect(AppThemeId.fromName('notebook'), AppThemeId.notebook);
+    test('unknown or missing names fall back to Notebook', () {
+      expect(AppThemeId.fromName(null), AppThemeId.notebook);
+      expect(AppThemeId.fromName('nonsense'), AppThemeId.notebook);
+      expect(AppThemeId.fromName('bugle'), AppThemeId.bugle);
     });
   });
 
@@ -90,17 +90,17 @@ void main() {
   });
 
   group('ThemeController', () {
-    test('starts on Bugle and notifies only on real changes', () {
+    test('starts on Notebook and notifies only on real changes', () {
       final controller = ThemeController();
       var notified = 0;
       controller.addListener(() => notified++);
 
-      expect(controller.id, AppThemeId.bugle);
-      controller.select(AppThemeId.bugle);
-      expect(notified, 0);
+      expect(controller.id, AppThemeId.notebook);
       controller.select(AppThemeId.notebook);
+      expect(notified, 0);
+      controller.select(AppThemeId.bugle);
       expect(notified, 1);
-      expect(controller.theme.isNotebook, isTrue);
+      expect(controller.theme.isBugle, isTrue);
     });
   });
 

@@ -9,12 +9,12 @@ enum AppThemeId {
   bugle,
   notebook;
 
-  /// Safe lookup for a stored value; unknown values fall back to Bugle.
+  /// Safe lookup for a stored value; unknown values fall back to the default (Notebook).
   static AppThemeId fromName(String? name) {
     for (final id in AppThemeId.values) {
       if (id.name == name) return id;
     }
-    return AppThemeId.bugle;
+    return AppThemeId.notebook;
   }
 }
 
@@ -426,6 +426,7 @@ class AppCopy {
     required this.navFeed,
     required this.heroKicker,
     required this.heroHeadline,
+    required this.heroBody,
     required this.searchHint,
     required this.featuredLabel,
     required this.storyCta,
@@ -445,6 +446,7 @@ class AppCopy {
   final String navFeed;
   final String heroKicker;
   final String heroHeadline;
+  final String heroBody;
   final String searchHint;
   final String featuredLabel;
   final String storyCta;
@@ -468,6 +470,7 @@ class AppCopy {
     navFeed: 'Latest stories',
     heroKicker: 'The Independent Edition',
     heroHeadline: 'Stay curious. Read beyond the headline.',
+    heroBody: '',
     searchHint: 'Search the archives...',
     featuredLabel: "Editor's pick",
     storyCta: 'Read the story',
@@ -488,6 +491,8 @@ class AppCopy {
     navFeed: 'Stories',
     heroKicker: 'Personal journal',
     heroHeadline: 'Notes on code, college and growing up in tech.',
+    heroBody:
+        'Stories, screenshots and small lessons from my journey. Written by one person, for anyone curious.',
     searchHint: 'Search stories...',
     featuredLabel: "Editor's pick",
     storyCta: 'Read the story',

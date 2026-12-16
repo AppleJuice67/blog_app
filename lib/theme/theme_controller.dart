@@ -4,7 +4,7 @@ import 'app_theme.dart';
 
 /// Holds the active theme. Persistence is added in the selector step.
 class ThemeController extends ChangeNotifier {
-  ThemeController({AppThemeId initial = AppThemeId.bugle}) : _id = initial;
+  ThemeController({AppThemeId initial = AppThemeId.notebook}) : _id = initial;
 
   AppThemeId _id;
 
