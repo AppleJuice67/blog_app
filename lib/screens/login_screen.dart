@@ -9,7 +9,6 @@ import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_text_field.dart';
-import '../widgets/bugle/bugle_web_divider.dart';
 import '../widgets/web_painter.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -181,12 +180,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   const BugleLogo(light: true, size: 32),
                   const SizedBox(height: 96),
                   const BugleEyebrow(
-                    "THE DAILY BUGLE  /  READER'S EDITION",
+                    "THE DAILY BUGLE  /  EDITOR'S DESK",
                     color: AppColors.paper,
                   ),
                   const SizedBox(height: 18),
                   Text(
-                    'Your next chapter starts here.',
+                    'The next edition starts here.',
                     style: AppTextStyles.bodyLarge.copyWith(
                       color: AppColors.paper,
                       fontSize: 42,
@@ -196,8 +195,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    'Independent voices, fresh perspectives, and stories worth '
-                    'your time. Welcome to the Daily Bugle.',
+                    'Sign in to write, edit and publish stories.',
                     style: AppTextStyles.body.copyWith(
                       color: AppColors.paper,
                       fontSize: 17,
@@ -243,10 +241,10 @@ class _LoginScreenState extends State<LoginScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BugleEyebrow('WELCOME BACK'),
+          const BugleEyebrow('AUTHOR LOGIN'),
           const SizedBox(height: 12),
           Text(
-            'Good to see\nyou again.',
+            'Welcome back,\neditor.',
             style: AppTextStyles.bodyLarge.copyWith(
               color: AppColors.ink,
               fontSize: 40,
@@ -256,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Sign in to pick up where you left off.',
+            'Sign in to manage your stories.',
             style: AppTextStyles.body.copyWith(
               color: AppColors.mutedText,
               fontSize: 16,
@@ -295,34 +293,15 @@ class _LoginScreenState extends State<LoginScreen> {
             isLoading: _isLoading,
             onPressed: _submitLogin,
           ),
-          const SizedBox(height: 12),
-          const BugleWebDivider(),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'New to the Daily Bugle?',
-                style: AppTextStyles.body.copyWith(
-                  color: AppColors.mutedText,
-                  fontSize: 14,
-                ),
-              ),
-              BugleButton(
-                label: 'Create an account',
-                variant: BugleButtonVariant.text,
-                onPressed: () => context.push('/register'),
-              ),
-            ],
-          ),
         ],
       ),
     );
   }
 
   void _toast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   bool _validEmail(String email) =>

@@ -97,9 +97,7 @@ class PostProvider extends ChangeNotifier {
         }
       }
 
-      final rows = await query
-          .order('id', ascending: false)
-          .range(from, to);
+      final rows = await query.order('id', ascending: false).range(from, to);
 
       final fetched = rows.map((r) => Map<String, dynamic>.from(r)).toList();
       hasMore = fetched.length > pageSize;
@@ -127,7 +125,7 @@ class PostProvider extends ChangeNotifier {
     return post;
   }
 
-  /// Adds author name, cover image, and reaction data to [items] using a
+  /// Adds author name and cover image to [items] using a
   /// handful of batched queries instead of several queries per story.
   Future<void> _decorate(List<Map<String, dynamic>> items) async {
     if (items.isEmpty) return;
@@ -159,38 +157,10 @@ class PostProvider extends ChangeNotifier {
         row['id']: (row['username'] as String?) ?? 'Unknown User',
     };
 
-    // Reactions live in an optional table: never let it break the feed.
-    final heroes = <dynamic, int>{};
-    final menaces = <dynamic, int>{};
-    final myVotes = <dynamic, String>{};
-    try {
-      final interactions = await _db
-          .from('post_interactions')
-          .select('post_id, user_id, type')
-          .inFilter('post_id', ids);
-      final me = _db.auth.currentUser?.id;
-      for (final row in interactions) {
-        final postId = row['post_id'];
-        if (row['type'] == 'hero') {
-          heroes[postId] = (heroes[postId] ?? 0) + 1;
-        } else if (row['type'] == 'menace') {
-          menaces[postId] = (menaces[postId] ?? 0) + 1;
-        }
-        if (me != null && row['user_id'] == me) {
-          myVotes[postId] = row['type'] as String;
-        }
-      }
-    } catch (e) {
-      debugPrint('Reactions unavailable: $e');
-    }
-
     for (final post in items) {
       final id = post['id'];
       post['image_url'] = coverByPost[id];
       post['username'] = nameByUser[post['user_id']] ?? 'Unknown User';
-      post['hero_count'] = heroes[id] ?? 0;
-      post['menace_count'] = menaces[id] ?? 0;
-      post['user_vote'] = myVotes[id];
     }
   }
 
@@ -237,11 +207,9 @@ class PostProvider extends ChangeNotifier {
     final postId = post['id'];
 
     if (imageUrls.isNotEmpty) {
-      await _db
-          .from('post_images')
-          .insert([
-            for (final url in imageUrls) {'post_id': postId, 'image_url': url},
-          ]);
+      await _db.from('post_images').insert([
+        for (final url in imageUrls) {'post_id': postId, 'image_url': url},
+      ]);
     }
 
     currentPage = 0;
@@ -272,89 +240,5 @@ class PostProvider extends ChangeNotifier {
     try {
       await fetchPosts();
     } catch (_) {}
-  }
-
-  // ------------------------------------------------------------- reactions
-
-  Iterable<Map<String, dynamic>> _copiesOf(int postId) sync* {
-    for (final post in posts) {
-      if (post['id'] == postId) yield post;
-    }
-    final active = activePost;
-    if (active != null &&
-        active['id'] == postId &&
-        !posts.any((p) => identical(p, active))) {
-      yield active;
-    }
-  }
-
-  /// Adds, switches, or removes the current user's Hero!/Menace! vote.
-  /// The UI updates immediately and rolls back if the request fails.
-  Future<void> toggleInteraction(int postId, String type) async {
-    final user = _db.auth.currentUser;
-    if (user == null) return;
-
-    // Snapshot only the fields we touch so a rollback really restores them.
-    final snapshot = [
-      for (final post in _copiesOf(postId))
-        (
-          post: post,
-          hero: post['hero_count'] as int? ?? 0,
-          menace: post['menace_count'] as int? ?? 0,
-          vote: post['user_vote'],
-        ),
-    ];
-
-    for (final post in _copiesOf(postId)) {
-      final oldVote = post['user_vote'];
-      var hero = post['hero_count'] as int? ?? 0;
-      var menace = post['menace_count'] as int? ?? 0;
-      if (oldVote == 'hero') hero--;
-      if (oldVote == 'menace') menace--;
-      if (oldVote == type) {
-        post['user_vote'] = null;
-      } else {
-        post['user_vote'] = type;
-        if (type == 'hero') hero++;
-        if (type == 'menace') menace++;
-      }
-      post['hero_count'] = hero < 0 ? 0 : hero;
-      post['menace_count'] = menace < 0 ? 0 : menace;
-    }
-    notifyListeners();
-
-    try {
-      final existing = await _db
-          .from('post_interactions')
-          .select()
-          .eq('post_id', postId)
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-      if (existing != null) {
-        if (existing['type'] == type) {
-          await _db.from('post_interactions').delete().eq('id', existing['id']);
-        } else {
-          await _db
-              .from('post_interactions')
-              .update({'type': type})
-              .eq('id', existing['id']);
-        }
-      } else {
-        await _db.from('post_interactions').insert({
-          'post_id': postId,
-          'user_id': user.id,
-          'type': type,
-        });
-      }
-    } catch (e) {
-      for (final s in snapshot) {
-        s.post['hero_count'] = s.hero;
-        s.post['menace_count'] = s.menace;
-        s.post['user_vote'] = s.vote;
-      }
-      notifyListeners();
-      debugPrint('Vote failed, rolled back: $e');
-    }
   }
 }

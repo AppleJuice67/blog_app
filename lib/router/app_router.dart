@@ -1,10 +1,12 @@
-import 'package:flutter/widgets.dart' show ValueKey;
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
+import '../theme/app_colors.dart';
 import '../screens/create_post_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/not_found_screen.dart';
 import '../screens/post_details_screen.dart';
-import '../screens/register_screen.dart';
 import '../screens/home_screen.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -13,12 +15,27 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(
-      path: '/register',
-      builder: (context, state) => const RegisterScreen(),
-    ),
-    GoRoute(
       path: '/create-post',
-      builder: (context, state) => const CreatePostScreen(),
+      builder: (context, state) {
+        // The database enforces this too; this only keeps visitors from
+        // seeing an editor they could never save from.
+        final auth = context.watch<AuthProvider>();
+        if (!auth.isReady) {
+          return const Scaffold(
+            backgroundColor: AppColors.newsprint,
+            body: Center(
+              child: CircularProgressIndicator(color: AppColors.spideyRed),
+            ),
+          );
+        }
+        if (!auth.isOwner) {
+          return const NotFoundScreen(
+            headline: 'This desk is private.',
+            message: 'Only the author can write stories.',
+          );
+        }
+        return const CreatePostScreen();
+      },
     ),
     // Deep-linkable: /post/42 works on refresh and when shared. Passing the
     // story as `extra` only makes the first paint instant.

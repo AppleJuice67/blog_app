@@ -3,19 +3,30 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Tracks the signed-in session and whether that session belongs to the
+/// site's author.
+///
+/// Authorship is decided by the database (the `is_owner()` function), never
+/// by an ID or email stored in the app. Hiding controls here is only for
+/// convenience: Row Level Security is what actually blocks visitors.
 class AuthProvider extends ChangeNotifier {
   bool _isLoggedIn = false;
+  bool _isOwner = false;
+  bool _isReady = false;
   StreamSubscription<AuthState>? _subscription;
 
   bool get isLoggedIn => _isLoggedIn;
+  bool get isOwner => _isOwner;
+
+  /// False until the first author check finishes, so pages can wait
+  /// instead of flashing an "access denied" state on refresh.
+  bool get isReady => _isReady;
 
   SupabaseClient get _client => Supabase.instance.client;
 
   AuthProvider() {
-    checkLoginStatus();
-    _subscription = _client.auth.onAuthStateChange.listen((_) {
-      checkLoginStatus();
-    });
+    _refresh();
+    _subscription = _client.auth.onAuthStateChange.listen((_) => _refresh());
   }
 
   @override
@@ -24,62 +35,31 @@ class AuthProvider extends ChangeNotifier {
     super.dispose();
   }
 
-  void checkLoginStatus() {
+  Future<void> _refresh() async {
     final loggedIn = _client.auth.currentSession != null;
-    if (loggedIn == _isLoggedIn) return;
+    final owner = loggedIn ? await _checkOwner() : false;
+    final changed = loggedIn != _isLoggedIn || owner != _isOwner || !_isReady;
     _isLoggedIn = loggedIn;
-    notifyListeners();
+    _isOwner = owner;
+    _isReady = true;
+    if (changed) notifyListeners();
+  }
+
+  /// Asks the database whether the current user is the author. Returns
+  /// false when the function is missing or the request fails.
+  Future<bool> _checkOwner() async {
+    try {
+      final result = await _client.rpc('is_owner');
+      return result == true;
+    } catch (e) {
+      debugPrint('Could not check author status: $e');
+      return false;
+    }
   }
 
   Future<void> login({required String email, required String password}) async {
     await _client.auth.signInWithPassword(email: email, password: password);
-    await _ensureProfile();
-    checkLoginStatus();
-  }
-
-  /// Registers a new reader. Returns true when the user is signed in right
-  /// away, or false when they must confirm their email first.
-  Future<bool> register({
-    required String email,
-    required String password,
-    required String username,
-  }) async {
-    final response = await _client.auth.signUp(
-      email: email,
-      password: password,
-      // Kept so the profile can still be created after email confirmation.
-      data: {'username': username},
-    );
-
-    if (response.session == null) return false;
-
-    await _ensureProfile(username: username);
-    checkLoginStatus();
-    return true;
-  }
-
-  /// Makes sure a `profiles` row exists for the signed-in user. With email
-  /// confirmation on, there is no session at sign-up time, so the row is
-  /// created on first login instead.
-  Future<void> _ensureProfile({String? username}) async {
-    final user = _client.auth.currentUser;
-    if (user == null) return;
-    try {
-      final existing = await _client
-          .from('profiles')
-          .select('id')
-          .eq('id', user.id)
-          .maybeSingle();
-      if (existing != null) return;
-
-      final name =
-          username ??
-          (user.userMetadata?['username'] as String?) ??
-          (user.email?.split('@').first ?? 'reader');
-      await _client.from('profiles').insert({'id': user.id, 'username': name});
-    } catch (e) {
-      debugPrint('Could not ensure profile: $e');
-    }
+    await _refresh();
   }
 
   Future<void> sendPasswordReset(String email) async {
@@ -88,7 +68,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> logout() async {
     await _client.auth.signOut();
-    checkLoginStatus();
+    await _refresh();
   }
 
   /// Turns a raw backend exception into something a reader can act on.
@@ -98,14 +78,8 @@ class AuthProvider extends ChangeNotifier {
       if (message.contains('invalid login')) {
         return 'Wrong email or password.';
       }
-      if (message.contains('already registered')) {
-        return 'An account with that email already exists.';
-      }
       if (message.contains('email not confirmed')) {
         return 'Please confirm your email first, then sign in.';
-      }
-      if (message.contains('password')) {
-        return error.message;
       }
       return error.message;
     }

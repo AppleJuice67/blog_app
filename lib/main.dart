@@ -6,7 +6,6 @@ import 'package:google_fonts/google_fonts.dart'; // Added google_fonts for newsp
 import 'theme/app_colors.dart';
 import 'providers/auth_provider.dart';
 import 'providers/post_provider.dart';
-import 'providers/comment_provider.dart';
 
 import 'package:go_router/go_router.dart';
 import 'router/app_router.dart';
@@ -25,17 +24,9 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider(),
-        ),
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
 
-        ChangeNotifierProvider(
-          create: (_) => PostProvider(),
-        ),
-
-        ChangeNotifierProvider(
-          create: (_) => CommentProvider(),
-        ),
+        ChangeNotifierProvider(create: (_) => PostProvider()),
       ],
       child: const MyApp(),
     ),
@@ -56,7 +47,7 @@ class MyApp extends StatelessWidget {
           PointerDeviceKind.mouse,
           PointerDeviceKind.touch,
           PointerDeviceKind.stylus,
-          PointerDeviceKind.unknown
+          PointerDeviceKind.unknown,
         },
       ),
       theme: ThemeData(
@@ -66,7 +57,7 @@ class MyApp extends StatelessWidget {
           seedColor: AppColors.spideyRed, // Spidey Red
           primary: AppColors.spideyRed,
           secondary: AppColors.spideyBlue, // Spidey Blue
-          surface: AppColors.newsprint,   // Newsprint
+          surface: AppColors.newsprint, // Newsprint
           onSurface: AppColors.ink,
         ),
         // NEWSPAPER TYPOGRAPHY
@@ -119,7 +110,9 @@ class MyApp extends StatelessWidget {
           elevation: 4, // 3D comic effect
           shadowColor: AppColors.ink,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4), // Slightly rounded for hero feel
+            borderRadius: BorderRadius.circular(
+              4,
+            ), // Slightly rounded for hero feel
             side: const BorderSide(color: AppColors.ink, width: 2),
           ),
           clipBehavior: Clip.antiAlias,
@@ -133,7 +126,10 @@ class MyApp extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8), // Heroic curve
-              side: const BorderSide(color: AppColors.ink, width: 2), // Bold ink outline
+              side: const BorderSide(
+                color: AppColors.ink,
+                width: 2,
+              ), // Bold ink outline
             ),
             textStyle: GoogleFonts.bebasNeue(fontSize: 18, letterSpacing: 1.5),
           ),

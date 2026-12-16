@@ -6,22 +6,23 @@ import '../web_painter.dart';
 import 'bugle_logo.dart';
 
 /// Provides responsive navigation for The Daily Bugle.
+///
+/// Visitors only see "Latest stories". The author also sees "Write a story"
+/// and "Log out" once signed in.
 class BugleNavBar extends StatelessWidget {
   const BugleNavBar({
     required this.isLoggedIn,
+    required this.isOwner,
     required this.onLatestStories,
     required this.onWriteStory,
-    required this.onLogin,
-    required this.onJoin,
     required this.onLogout,
     super.key,
   });
 
   final bool isLoggedIn;
+  final bool isOwner;
   final VoidCallback onLatestStories;
   final VoidCallback onWriteStory;
-  final VoidCallback onLogin;
-  final VoidCallback onJoin;
   final VoidCallback onLogout;
 
   @override
@@ -53,12 +54,6 @@ class BugleNavBar extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const BugleLogo(size: 32),
-                          if (!isLoggedIn)
-                            TextButton(
-                              onPressed: onLogin,
-                              style: _linkStyle,
-                              child: const Text('Log in'),
-                            ),
                           PopupMenuButton<_NavAction>(
                             tooltip: 'Open navigation menu',
                             icon: const Icon(Icons.menu, color: AppColors.ink),
@@ -77,20 +72,13 @@ class BugleNavBar extends StatelessWidget {
                           style: _linkStyle,
                           child: const Text('Latest stories'),
                         ),
-                        TextButton(
-                          onPressed: onWriteStory,
-                          style: _linkStyle,
-                          child: const Text('Write a story'),
-                        ),
-                        if (!isLoggedIn) ...[
+                        if (isOwner)
                           TextButton(
-                            onPressed: onLogin,
+                            onPressed: onWriteStory,
                             style: _linkStyle,
-                            child: const Text('Log in'),
+                            child: const Text('Write a story'),
                           ),
-                          const SizedBox(width: 8),
-                          _joinButton(),
-                        ] else
+                        if (isLoggedIn)
                           TextButton(
                             onPressed: onLogout,
                             style: _linkStyle,
@@ -114,17 +102,12 @@ class BugleNavBar extends StatelessWidget {
         value: _NavAction.latestStories,
         child: Text('Latest stories'),
       ),
-      const PopupMenuItem(
-        value: _NavAction.writeStory,
-        child: Text('Write a story'),
-      ),
-      if (!isLoggedIn) ...[
-        const PopupMenuItem(value: _NavAction.login, child: Text('Log in')),
+      if (isOwner)
         const PopupMenuItem(
-          value: _NavAction.join,
-          child: Text('Join the edition'),
+          value: _NavAction.writeStory,
+          child: Text('Write a story'),
         ),
-      ] else
+      if (isLoggedIn)
         const PopupMenuItem(value: _NavAction.logout, child: Text('Log out')),
     ];
   }
@@ -135,31 +118,9 @@ class BugleNavBar extends StatelessWidget {
         onLatestStories();
       case _NavAction.writeStory:
         onWriteStory();
-      case _NavAction.login:
-        onLogin();
-      case _NavAction.join:
-        onJoin();
       case _NavAction.logout:
         onLogout();
     }
-  }
-
-  Widget _joinButton() {
-    return ElevatedButton(
-      onPressed: onJoin,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.spideyBlue,
-        foregroundColor: AppColors.paper,
-        elevation: 4,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: AppColors.ink, width: 2),
-        ),
-        textStyle: AppTextStyles.button,
-      ),
-      child: const Text('Join the edition'),
-    );
   }
 
   ButtonStyle get _linkStyle => TextButton.styleFrom(
@@ -168,4 +129,4 @@ class BugleNavBar extends StatelessWidget {
   );
 }
 
-enum _NavAction { latestStories, writeStory, login, join, logout }
+enum _NavAction { latestStories, writeStory, logout }

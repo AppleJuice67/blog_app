@@ -667,38 +667,6 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             },
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ALLOW REACTIONS',
-                      style: AppTextStyles.eyebrow.copyWith(
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    Text(
-                      'Readers can react with Hero! or Menace!',
-                      style: AppTextStyles.caption,
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: allowReactions,
-                activeThumbColor: AppColors.spideyBlue,
-                onChanged: (value) {
-                  setState(() {
-                    allowReactions = value;
-                  });
-                },
-              ),
-              Text(allowReactions ? 'On' : 'Off'),
-            ],
-          ),
-          const SizedBox(height: 16),
           BuglePublishChecklist(
             hasTitle: titleController.text.trim().isNotEmpty,
             hasCoverImage: hasCover,

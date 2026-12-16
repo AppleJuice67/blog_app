@@ -120,21 +120,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final postProvider = context.watch<PostProvider>();
     final authProvider = context.watch<AuthProvider>();
     Future<void> onWriteStory() async {
-      if (authProvider.isLoggedIn) {
-        await context.push('/create-post');
-        if (!mounted) return;
+      if (!authProvider.isOwner) return;
+      await context.push('/create-post');
+      if (!mounted) return;
+      try {
         await postProvider.fetchPosts();
-      } else {
-        context.push('/login');
-      }
-    }
-
-    void onLogin() {
-      context.push('/login');
-    }
-
-    void onJoin() {
-      context.push('/register');
+      } catch (_) {}
     }
 
     return Scaffold(
@@ -148,10 +139,9 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: BugleNavBar(
                 isLoggedIn: authProvider.isLoggedIn,
+                isOwner: authProvider.isOwner,
                 onLatestStories: _openLatestStories,
                 onWriteStory: onWriteStory,
-                onLogin: onLogin,
-                onJoin: onJoin,
                 onLogout: authProvider.logout,
               ),
             ),
@@ -169,13 +159,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         _buildFeed(postProvider, authProvider, onWriteStory),
                         _buildPager(postProvider),
                         const SizedBox(height: 32),
-                        BugleStoryCta(
-                          isLoggedIn: authProvider.isLoggedIn,
-                          onWriteStory: onWriteStory,
-                          onJoin: onJoin,
-                          onLogin: onLogin,
-                        ),
-                        const SizedBox(height: 32),
+                        if (authProvider.isOwner) ...[
+                          BugleStoryCta(onWriteStory: onWriteStory),
+                          const SizedBox(height: 32),
+                        ],
                         const BugleFooter(),
                         const SizedBox(height: 80),
                       ],
@@ -187,13 +174,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      floatingActionButton: authProvider.isLoggedIn
+      floatingActionButton: authProvider.isOwner
           ? FloatingActionButton(
-              onPressed: () async {
-                await context.push('/create-post');
-                if (!mounted) return;
-                await postProvider.fetchPosts();
-              },
+              onPressed: onWriteStory,
               backgroundColor: AppColors.spideyRed,
               shape: const CircleBorder(
                 side: BorderSide(color: AppColors.ink, width: 2),
@@ -275,9 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text('No stories yet.', style: AppTextStyles.headline),
             const SizedBox(height: 8),
-            Text('Be the first to write one.', style: AppTextStyles.body),
-            const SizedBox(height: 16),
-            BugleButton(label: 'Write a story', onPressed: onWriteStory),
+            Text('The first edition is on its way.', style: AppTextStyles.body),
           ],
         ),
       ),
@@ -547,7 +528,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   label: 'Previous',
                   variant: BugleButtonVariant.secondary,
                   icon: Icons.arrow_back,
-                  onPressed: postProvider.currentPage > 0 && !postProvider.isLoading
+                  onPressed:
+                      postProvider.currentPage > 0 && !postProvider.isLoading
                       ? () => _changePage(postProvider.previousPage)
                       : null,
                 ),

@@ -5,19 +5,11 @@ import '../../theme/app_text_styles.dart';
 import 'bugle_button.dart';
 import 'bugle_eyebrow.dart';
 
+/// Prompt shown only to the author, at the bottom of the front page.
 class BugleStoryCta extends StatelessWidget {
-  const BugleStoryCta({
-    required this.isLoggedIn,
-    required this.onWriteStory,
-    required this.onJoin,
-    required this.onLogin,
-    super.key,
-  });
+  const BugleStoryCta({required this.onWriteStory, super.key});
 
-  final bool isLoggedIn;
   final VoidCallback onWriteStory;
-  final VoidCallback onJoin;
-  final VoidCallback onLogin;
 
   @override
   Widget build(BuildContext context) {
@@ -33,34 +25,16 @@ class BugleStoryCta extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BugleEyebrow('YOUR TURN'),
+          const BugleEyebrow('EDITOR\'S DESK'),
+          const SizedBox(height: 8),
+          Text('Ready for the next edition?', style: AppTextStyles.headline),
           const SizedBox(height: 8),
           Text(
-            'Have a story? Write it for the edition.',
-            style: AppTextStyles.headline,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Your perspective matters. Make it a good read.',
+            'Write a new update, story or project note.',
             style: AppTextStyles.body,
           ),
           const SizedBox(height: 20),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (isLoggedIn)
-                BugleButton(label: 'Write a story', onPressed: onWriteStory)
-              else ...[
-                BugleButton(label: 'Join the edition', onPressed: onJoin),
-                BugleButton(
-                  label: 'Log in',
-                  variant: BugleButtonVariant.text,
-                  onPressed: onLogin,
-                ),
-              ],
-            ],
-          ),
+          BugleButton(label: 'Write a story', onPressed: onWriteStory),
         ],
       ),
     );

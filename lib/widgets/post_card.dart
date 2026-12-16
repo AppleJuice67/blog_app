@@ -3,8 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../providers/auth_provider.dart';
 import '../providers/post_provider.dart';
 import '../screens/create_post_screen.dart';
 import '../theme/app_colors.dart';
@@ -12,7 +12,6 @@ import '../theme/app_text_styles.dart';
 import '../utils/read_time.dart';
 import '../utils/server_time.dart';
 import 'bugle/bugle_eyebrow.dart';
-import 'pixel_spidey_icon.dart';
 
 class PostCard extends StatelessWidget {
   final int id;
@@ -186,42 +185,12 @@ class PostCard extends StatelessWidget {
           metadataText,
           if (desktopHeight != null) const Spacer(),
           const SizedBox(height: 16),
-          if (allowReactions)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                _buildInteractionButton(
-                  context: context,
-                  label: 'HERO!',
-                  count: heroCount,
-                  isSymbiote: false,
-                  isActive: userVote == 'hero',
-                  activeColor: AppColors.spideyRed,
-                  onTap: () => context
-                      .read<PostProvider>()
-                      .toggleInteraction(id, 'hero'),
-                ),
-                const SizedBox(width: 8),
-                _buildInteractionButton(
-                  context: context,
-                  label: 'MENACE!',
-                  count: menaceCount,
-                  isSymbiote: true,
-                  isActive: userVote == 'menace',
-                  activeColor: AppColors.ink,
-                  onTap: () => context
-                      .read<PostProvider>()
-                      .toggleInteraction(id, 'menace'),
-                ),
-              ],
-            ),
           const SizedBox(height: 14),
           Text(
             'Read the story →',
             style: AppTextStyles.button.copyWith(color: AppColors.spideyBlue),
           ),
-          if (isLoggedIn &&
-              authorId == Supabase.instance.client.auth.currentUser?.id)
+          if (context.watch<AuthProvider>().isOwner)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Row(
@@ -318,60 +287,5 @@ class PostCard extends StatelessWidget {
       ),
     );
     return cardContent;
-  }
-
-  Widget _buildInteractionButton({
-    required BuildContext context,
-    required String label,
-    required int count,
-    required bool isSymbiote,
-    required bool isActive,
-    required Color activeColor,
-    required VoidCallback onTap,
-  }) {
-    final showActive = isLoggedIn && isActive;
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: isLoggedIn
-          ? onTap
-          : () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('CITIZEN: YOU MUST LOGIN TO VOTE!'),
-                ),
-              );
-            },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: showActive ? activeColor : AppColors.paper,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.ink, width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.ink,
-              offset: showActive ? const Offset(1, 1) : const Offset(3, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PixelSpideyIcon(size: 18, isSymbiote: isSymbiote),
-            const SizedBox(width: 6),
-            Text(
-              '$label $count',
-              style: GoogleFonts.bebasNeue(
-                fontSize: 14,
-                color: showActive ? AppColors.paper : AppColors.ink,
-                letterSpacing: 1,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
