@@ -8,10 +8,14 @@ import 'providers/auth_provider.dart';
 import 'providers/post_provider.dart';
 import 'providers/comment_provider.dart';
 
+import 'package:go_router/go_router.dart';
 import 'router/app_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Make pushed pages (e.g. /post/42) show up in the browser URL, so
+  // refresh and shared links open the same story.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
 
   await Supabase.initialize(
     url: 'https://rffcocrodabklbbwazwn.supabase.co',
