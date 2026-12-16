@@ -123,7 +123,7 @@ class AppTheme extends ThemeExtension<AppTheme> {
     muted: AppColors.mutedText,
     accent: AppColors.spideyRed,
     accentDark: AppColors.spideyRedDark,
-    link: AppColors.spideyBlue,
+    link: AppColors.linkBlue,
     accentSoft: const Color(0xFFF6E3E0),
     warm: AppColors.spideyBlue,
     hairline: AppColors.hairline,
