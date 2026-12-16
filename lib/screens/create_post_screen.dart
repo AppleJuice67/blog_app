@@ -23,6 +23,7 @@ class CreatePostScreen extends StatefulWidget {
   final String? title;
   final String? subtitle;
   final String? content;
+
   /// Photos already on the story when editing: `{id, url}` in cover order.
   final List<Map<String, dynamic>> images;
   final String? category;
@@ -272,7 +273,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          context.t.isNotebook ? 'Story preview' : 'STORY PREVIEW',
+                          context.t.isNotebook
+                              ? 'Story preview'
+                              : 'STORY PREVIEW',
                           style: context.t.headline,
                         ),
                       ),
@@ -288,7 +291,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 ),
                 Divider(
                   height: 1,
-                  color: context.t.isNotebook ? context.t.hairline : context.t.ink,
+                  color: context.t.isNotebook
+                      ? context.t.hairline
+                      : context.t.ink,
                 ),
                 Expanded(
                   child: SingleChildScrollView(
@@ -451,8 +456,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     ? Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Row(children: [back, const SizedBox(width: 8), title]),
-                          Align(alignment: Alignment.centerRight, child: actions),
+                          Row(
+                            children: [back, const SizedBox(width: 8), title],
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: actions,
+                          ),
                         ],
                       )
                     : Row(
@@ -766,7 +776,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                               alignment: Alignment.bottomCenter,
                               child: Container(
                                 width: double.infinity,
-                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
                                 color: nb ? context.t.accent : context.t.link,
                                 child: const Text(
                                   'COVER',
@@ -987,8 +999,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Widget _buildSettings() {
-    final hasCover =
-        existingImages.isNotEmpty || selectedImageBytes.isNotEmpty;
+    final hasCover = existingImages.isNotEmpty || selectedImageBytes.isNotEmpty;
 
     final nb = context.t.isNotebook;
     return Container(
@@ -1050,18 +1061,21 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             },
           ),
           const SizedBox(height: 12),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: isPinned,
-            activeThumbColor: nb ? context.t.accent : context.t.link,
-            onChanged: (value) => setState(() => isPinned = value),
-            title: Text(
-              'Pin to the top of the home page',
-              style: context.t.body.copyWith(fontSize: 14),
-            ),
-            subtitle: Text(
-              'Only one story can be pinned.',
-              style: context.t.caption,
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: isPinned,
+              activeThumbColor: nb ? context.t.accent : context.t.link,
+              onChanged: (value) => setState(() => isPinned = value),
+              title: Text(
+                'Pin to the top of the home page',
+                style: context.t.body.copyWith(fontSize: 14),
+              ),
+              subtitle: Text(
+                'Only one story can be pinned.',
+                style: context.t.caption,
+              ),
             ),
           ),
           const SizedBox(height: 16),
