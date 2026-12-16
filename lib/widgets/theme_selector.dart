@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
+import '../theme/theme_transition.dart';
 
 const _descriptions = {
   AppThemeId.notebook: 'Clean and calm. Soft cards and a serif headline.',
@@ -11,6 +12,8 @@ const _descriptions = {
 
 /// Opens the theme picker: a dialog on wide screens, a bottom sheet on phones.
 Future<void> showThemePicker(BuildContext context) {
+  // Warm up the front page picture so the Bugle transition starts instantly.
+  precacheImage(const AssetImage(kFrontPageAsset), context).catchError((_) {});
   final wide = MediaQuery.sizeOf(context).width >= 700;
   if (wide) {
     return showDialog<void>(

@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'theme/theme_controller.dart';
+import 'theme/theme_transition.dart';
 import 'providers/auth_provider.dart';
 import 'providers/post_provider.dart';
 
@@ -43,6 +44,10 @@ class MyApp extends StatelessWidget {
     final theme = context.watch<ThemeController>().theme;
     return MaterialApp.router(
       routerConfig: appRouter,
+      builder: (context, child) => ThemeTransitionHost(
+        controller: context.read<ThemeController>(),
+        child: child ?? const SizedBox.shrink(),
+      ),
       // Skip the theme cross-fade when the system asks for less motion.
       themeAnimationDuration:
           PlatformDispatcher.instance.accessibilityFeatures.disableAnimations
