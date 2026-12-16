@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
-
-/// A reusable button styled for The Daily Bugle.
+/// The app's shared button. It reads the active theme, so it is a hard-edged
+/// newspaper button in Bugle and a soft, flat one in Notebook.
 class BugleButton extends StatelessWidget {
   const BugleButton({
     required this.label,
@@ -23,10 +23,12 @@ class BugleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.t;
+    final nb = t.isNotebook;
     final spinnerColor = switch (variant) {
-      BugleButtonVariant.primary => context.t.surface,
-      BugleButtonVariant.secondary => context.t.ink,
-      BugleButtonVariant.text => context.t.link,
+      BugleButtonVariant.primary => nb ? Colors.white : t.surface,
+      BugleButtonVariant.secondary => t.ink,
+      BugleButtonVariant.text => t.link,
     };
     final children = <Widget>[
       if (isLoading)
@@ -46,6 +48,10 @@ class BugleButton extends StatelessWidget {
       children: children,
     );
     final callback = isLoading ? null : onPressed;
+    final radius = BorderRadius.circular(nb ? t.radiusButton : 8);
+    const padding = EdgeInsets.symmetric(horizontal: 24, vertical: 12);
+    final notebookPadding = const EdgeInsets.symmetric(horizontal: 22);
+    final minSize = nb ? const Size(44, 48) : null;
 
     final Widget button;
     switch (variant) {
@@ -53,32 +59,36 @@ class BugleButton extends StatelessWidget {
         button = ElevatedButton(
           onPressed: callback,
           style: ElevatedButton.styleFrom(
-            backgroundColor: context.t.accent,
-            foregroundColor: context.t.surface,
-            elevation: 6,
-            shadowColor: context.t.ink,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            backgroundColor: t.accent,
+            foregroundColor: nb ? Colors.white : t.surface,
+            disabledBackgroundColor: nb ? t.accent.withValues(alpha: 0.5) : null,
+            disabledForegroundColor: nb ? Colors.white : null,
+            elevation: nb ? 0 : 6,
+            shadowColor: t.ink,
+            minimumSize: minSize,
+            padding: nb ? notebookPadding : padding,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: BorderSide(color: context.t.ink, width: 2),
+              borderRadius: radius,
+              side: nb ? BorderSide.none : BorderSide(color: t.ink, width: 2),
             ),
-            textStyle: context.t.button,
+            textStyle: t.button,
           ),
           child: child,
         );
       case BugleButtonVariant.secondary:
+        final side = nb
+            ? BorderSide(color: t.hairline)
+            : BorderSide(color: t.ink, width: 2);
         button = OutlinedButton(
           onPressed: callback,
           style: OutlinedButton.styleFrom(
-            backgroundColor: context.t.surface,
-            foregroundColor: context.t.ink,
-            side: BorderSide(color: context.t.ink, width: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: BorderSide(color: context.t.ink, width: 2),
-            ),
-            textStyle: context.t.button,
+            backgroundColor: t.surface,
+            foregroundColor: t.ink,
+            side: side,
+            minimumSize: minSize,
+            padding: nb ? notebookPadding : padding,
+            shape: RoundedRectangleBorder(borderRadius: radius, side: side),
+            textStyle: t.button,
           ),
           child: child,
         );
@@ -86,8 +96,9 @@ class BugleButton extends StatelessWidget {
         button = TextButton(
           onPressed: callback,
           style: TextButton.styleFrom(
-            foregroundColor: context.t.link,
-            textStyle: context.t.button,
+            foregroundColor: t.link,
+            minimumSize: minSize,
+            textStyle: t.button,
           ),
           child: child,
         );

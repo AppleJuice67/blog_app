@@ -32,12 +32,18 @@ class BugleStoryPreview extends StatelessWidget {
         if (hasImage)
           Container(
             margin: const EdgeInsets.only(bottom: 24),
-            decoration: BoxDecoration(
-              border: Border.all(color: context.t.ink, width: 2),
-              boxShadow: [
-                BoxShadow(color: context.t.ink, offset: Offset(3, 3)),
-              ],
-            ),
+            clipBehavior: context.t.isNotebook ? Clip.antiAlias : Clip.none,
+            decoration: context.t.isNotebook
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: context.t.cardShadow,
+                  )
+                : BoxDecoration(
+                    border: Border.all(color: context.t.ink, width: 2),
+                    boxShadow: [
+                      BoxShadow(color: context.t.ink, offset: Offset(3, 3)),
+                    ],
+                  ),
             child: AspectRatio(
               aspectRatio: 16 / 9,
               child: imageBytes != null

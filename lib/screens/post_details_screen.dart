@@ -116,6 +116,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
     if (_state == _LoadState.notFound) {
       return const NotFoundScreen(
+        kind: NotFoundKind.story,
         headline: 'This story has been pulled.',
         message: 'It may have been deleted, or the link is wrong.',
       );

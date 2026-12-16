@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../providers/auth_provider.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_text_field.dart';
+import '../widgets/notebook/notebook_home_parts.dart';
+import '../widgets/notebook/notebook_nav_bar.dart';
 import '../widgets/web_painter.dart';
 import '../theme/app_theme.dart';
 
@@ -22,6 +25,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final passwordController = TextEditingController();
   bool _isLoading = false;
 
+  /// Notebook shows sign-in problems inline, under the fields.
+  String? _error;
+
   @override
   void dispose() {
     emailController.dispose();
@@ -31,6 +37,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.t.isNotebook) return _buildNotebook(context);
+
     return Scaffold(
       backgroundColor: context.t.background,
       body: SafeArea(
@@ -297,6 +305,152 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Widget _buildNotebook(BuildContext context) {
+    final t = context.t;
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final margin = notebookMargin(context);
+
+    return Scaffold(
+      backgroundColor: t.background,
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
+          children: [
+            NotebookNavBar(
+              isLoggedIn: false,
+              isOwner: false,
+              onStories: () => context.go('/'),
+              onWriteStory: () {},
+              onLogout: () {},
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, wide ? 88 : 32, 20, 48),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(wide ? 40 : 24),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(t.radiusFeatured),
+                      border: Border.all(color: t.hairline),
+                      boxShadow: t.cardShadow,
+                    ),
+                    child: AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              t.copy.loginTitle,
+                              style: t.headline.copyWith(
+                                fontSize: 32,
+                                height: 1.1,
+                                letterSpacing: -0.02 * 32,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Only the author can sign in to write and edit stories.',
+                            style: t.body.copyWith(fontSize: 15, color: t.muted),
+                          ),
+                          const SizedBox(height: 20),
+                          BugleTextField(
+                            controller: emailController,
+                            label: 'Email',
+                            hint: 'you@example.com',
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                          ),
+                          const SizedBox(height: 20),
+                          BugleTextField(
+                            controller: passwordController,
+                            label: 'Password',
+                            hint: 'Your password',
+                            obscure: true,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _submitLogin(),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _forgotPassword,
+                              style: TextButton.styleFrom(
+                                foregroundColor: t.link,
+                                minimumSize: const Size(44, 44),
+                              ),
+                              child: const Text('Forgot password?'),
+                            ),
+                          ),
+                          if (_error != null) ...[
+                            Semantics(
+                              liveRegion: true,
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: t.errorBackground,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  _error!,
+                                  style: t.caption.copyWith(color: t.error),
+                                ),
+                              ),
+                            ),
+                          ],
+                          BugleButton(
+                            label: 'Sign in',
+                            expanded: true,
+                            isLoading: _isLoading,
+                            onPressed: _submitLogin,
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton(
+                            onPressed: () =>
+                                context.canPop() ? context.pop() : context.go('/'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: t.link,
+                              minimumSize: const Size(44, 44),
+                              textStyle: t.button.copyWith(
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
+                              ),
+                            ),
+                            child: Text(t.copy.backLink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: margin),
+              child: NotebookFooter(isLoggedIn: false),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Reports a sign-in problem: inline in Notebook, a snack bar in Bugle.
+  void _problem(String message) {
+    if (context.t.isNotebook) {
+      setState(() => _error = message);
+    } else {
+      _toast(message);
+    }
+  }
+
   void _toast(String message) {
     ScaffoldMessenger.of(
       context,
@@ -328,16 +482,17 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = emailController.text.trim();
     final password = passwordController.text;
     if (!_validEmail(email)) {
-      _toast('Please enter a valid email address.');
+      _problem('Please enter a valid email address.');
       return;
     }
     if (password.isEmpty) {
-      _toast('Please enter your password.');
+      _problem('Please enter your password.');
       return;
     }
 
     setState(() {
       _isLoading = true;
+      _error = null;
     });
 
     try {
@@ -354,7 +509,8 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      _toast(AuthProvider.friendlyError(e));
+      final wrong = e is AuthException && e.message.toLowerCase().contains('invalid login');
+      _problem(wrong ? context.t.copy.loginError : AuthProvider.friendlyError(e));
     } finally {
       if (mounted) {
         setState(() {

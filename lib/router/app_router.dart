@@ -30,6 +30,7 @@ final GoRouter appRouter = GoRouter(
         }
         if (!auth.isOwner) {
           return const NotFoundScreen(
+            kind: NotFoundKind.privateDesk,
             headline: 'This desk is private.',
             message: 'Only the author can write stories.',
           );
