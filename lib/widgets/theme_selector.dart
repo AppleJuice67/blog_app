@@ -324,7 +324,7 @@ class _MiniPreview extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    nb ? 'Learn it.\nBuild it.' : 'STAY CURIOUS.\nREAD BEYOND.',
+                    nb ? 'The first draft\nis just you.' : 'STAY CURIOUS.\nREAD BEYOND.',
                     style: p.headline.copyWith(fontSize: 15, height: 1.1),
                   ),
                   const SizedBox(height: 10),

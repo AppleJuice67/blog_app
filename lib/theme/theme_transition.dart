@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:google_fonts/google_fonts.dart';
+
 import 'app_theme.dart';
 import 'theme_controller.dart';
 
@@ -50,9 +52,9 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   static const _spinEnd = 0.66;
   static const _holdEnd = 0.77;
   static const _newspaperMs = 3200;
-  static const _brandMs = 2000;
+  static const _brandMs = 5200;
   // The brand veil is fully opaque from here; swap the theme then.
-  static const _brandSwapAt = 0.3;
+  static const _brandSwapAt = 0.1;
 
   @override
   void initState() {
@@ -134,37 +136,120 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   }
 }
 
-/// "Ruled lines": a paper veil fades in, notebook rules draw across it one
-/// after another, then the whole veil lifts away to reveal the new theme.
+/// "Taking notes": a paper veil fades in, notebook rules draw across it and a
+/// pen writes a short quote by hand, line by line. The theme switches behind
+/// the veil, which then fades away.
+const _noteLines = [
+  'The first draft is',
+  'just you telling yourself',
+  'the story.',
+];
+
 class _BrandVeil extends StatelessWidget {
   const _BrandVeil({required this.t}) : super(key: const Key('ruled-veil'));
   final double t;
 
-  static const _in = 0.25;
-  static const _outStart = 0.62;
+  // The whole animation lasts this many seconds at normal speed.
+  static const _total = 5.2;
+  static const _gap = 44.0;
 
   @override
   Widget build(BuildContext context) {
     final nb = AppTheme.notebook;
-    double veil;
+    final sec = t * _total;
+
+    double veil = 1;
     double lift = 0;
-    if (t < _in) {
-      veil = Curves.easeOut.transform(t / _in);
-    } else if (t < _outStart) {
-      veil = 1;
-    } else {
-      final p = Curves.easeInOut.transform((t - _outStart) / (1 - _outStart));
+    if (sec < 0.35) {
+      veil = Curves.easeOut.transform(sec / 0.35);
+    } else if (sec > 4.6) {
+      final p = Curves.easeInOut.transform(((sec - 4.6) / 0.6).clamp(0.0, 1.0));
       veil = 1 - p;
       lift = -24 * p;
     }
+
     return Transform.translate(
       offset: Offset(0, lift),
       child: Opacity(
         opacity: veil,
         child: ColoredBox(
           color: nb.background,
-          child: SizedBox.expand(
-            child: CustomPaint(painter: _RulesPainter(t, nb.accent)),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final narrow = box.maxWidth < 600;
+              final margin = narrow ? 36.0 : 72.0;
+              final left = margin + 16;
+              final avail = box.maxWidth - left - 20;
+
+              // Size the handwriting so the longest line fits the page.
+              TextStyle style(double size, Color c) => GoogleFonts.caveat(
+                    fontSize: size,
+                    fontWeight: FontWeight.w600,
+                    height: 1,
+                    color: c,
+                    decoration: TextDecoration.none,
+                  );
+              double width(String s, double size) {
+                final tp = TextPainter(
+                  text: TextSpan(text: s, style: style(size, nb.ink)),
+                  textDirection: TextDirection.ltr,
+                )..layout();
+                return tp.width;
+              }
+
+              final longest = _noteLines.reduce((a, b) => a.length > b.length ? a : b);
+              final size = (40 * avail / width(longest, 40)).clamp(22.0, 46.0);
+
+              // Lines sit on the rules; the block is centred on the page.
+              final y0 = (box.maxHeight / 2 - _gap).roundToDouble();
+              final kids = <Widget>[
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _RulesPainter(sec, nb.accent, margin, y0 % _gap, _gap),
+                  ),
+                ),
+              ];
+
+              Offset? pen;
+              for (var i = 0; i < _noteLines.length; i++) {
+                final start = 1.0 + i * 1.15;
+                final p = Curves.easeInOut
+                    .transform(((sec - start) / 1.0).clamp(0.0, 1.0));
+                final color = i == _noteLines.length - 1 ? nb.accent : nb.ink;
+                final w = width(_noteLines[i], size);
+                final top = y0 + i * _gap - size + 6;
+                kids.add(
+                  Positioned(
+                    left: left,
+                    top: top,
+                    child: ClipRect(
+                      clipper: _RevealClipper(p),
+                      child: Padding(
+                        padding: EdgeInsets.only(right: size * 0.35),
+                        child: Text(
+                          _noteLines[i],
+                          softWrap: false,
+                          style: style(size, color),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+                if (p > 0 && p < 1) {
+                  pen = Offset(left + w * p, y0 + i * _gap + math.sin(sec * 22) * 2);
+                }
+              }
+              if (pen != null) {
+                kids.add(
+                  Positioned(
+                    left: pen.dx - 3,
+                    top: pen.dy - 24,
+                    child: Icon(Icons.edit, size: 26, color: nb.ink),
+                  ),
+                );
+              }
+              return Stack(children: kids);
+            },
           ),
         ),
       ),
@@ -172,38 +257,49 @@ class _BrandVeil extends StatelessWidget {
   }
 }
 
+class _RevealClipper extends CustomClipper<Rect> {
+  _RevealClipper(this.p);
+  final double p;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width * p, size.height);
+
+  @override
+  bool shouldReclip(_RevealClipper old) => old.p != p;
+}
+
 class _RulesPainter extends CustomPainter {
-  _RulesPainter(this.t, this.color);
-  final double t;
+  _RulesPainter(this.sec, this.color, this.margin, this.offset, this.gap);
+  final double sec;
   final Color color;
+  final double margin;
+  final double offset;
+  final double gap;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const gap = 36.0;
-    final rows = (size.height / gap).ceil();
     final paint = Paint()
       ..color = color.withValues(alpha: 0.35)
       ..strokeWidth = 1.2;
-    for (var i = 1; i <= rows; i++) {
+    var i = 0;
+    for (var y = offset + gap; y < size.height; y += gap, i++) {
       final p = Curves.easeOut
-          .transform(((t - 0.08 - i * 0.008) / 0.3).clamp(0.0, 1.0));
+          .transform(((sec - 0.15 - i * 0.05) / 0.6).clamp(0.0, 1.0));
       if (p <= 0) continue;
-      final y = i * gap;
       canvas.drawLine(Offset(0, y), Offset(size.width * p, y), paint);
     }
-    // Margin line, like the red rule on a school notebook.
-    final m = Curves.easeOut.transform(((t - 0.05) / 0.3).clamp(0.0, 1.0));
+    final m = Curves.easeOut.transform(((sec - 0.1) / 0.7).clamp(0.0, 1.0));
     canvas.drawLine(
-      const Offset(72, 0),
-      Offset(72, size.height * m),
+      Offset(margin, 0),
+      Offset(margin, size.height * m),
       Paint()
-        ..color = color.withValues(alpha: 0.5)
+        ..color = const Color(0xFFE0524D).withValues(alpha: 0.55)
         ..strokeWidth = 1.5,
     );
   }
 
   @override
-  bool shouldRepaint(_RulesPainter old) => old.t != t || old.color != color;
+  bool shouldRepaint(_RulesPainter old) => old.sec != sec || old.color != color;
 }
 
 class _Newspaper extends StatelessWidget {

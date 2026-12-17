@@ -494,8 +494,8 @@ class AppCopy {
     brand: 'RL Notes',
     navFeed: 'Stories',
     heroKicker: 'Personal journal',
-    heroHeadline: 'Learn it. Build it.',
-    heroAccent: 'Write it down.',
+    heroHeadline: 'The first draft is just you',
+    heroAccent: 'telling yourself the story.',
     heroBody:
         'A curated collection of my work and experience: projects I have built, lessons I have learned and the stories behind them, documented in one place.',
     searchHint: 'Search stories...',
