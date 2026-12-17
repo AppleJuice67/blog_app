@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../widgets/notebook/rl_mark.dart';
 import 'app_theme.dart';
 import 'theme_controller.dart';
 
@@ -13,8 +12,8 @@ const kFrontPageAsset = 'assets/images/bugle_front_page.webp';
 /// Plays a short animation while the app switches theme:
 ///  - to Bugle: a newspaper front page spins in, holds, then zooms away
 ///    into the new theme;
-///  - to RL Notes: a paper-coloured veil with the RL mark fades in, the theme
-///    switches behind it, and the veil lifts away.
+///  - to RL Notes: a paper veil fades in, notebook rules draw across it, the
+///    theme switches behind it, and the veil lifts away.
 /// With "reduce motion" on, the theme just changes.
 ///
 /// Sits above the whole app (see `MaterialApp.router(builder:)`).
@@ -135,18 +134,18 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   }
 }
 
+/// "Ruled lines": a paper veil fades in, notebook rules draw across it one
+/// after another, then the whole veil lifts away to reveal the new theme.
 class _BrandVeil extends StatelessWidget {
-  const _BrandVeil({required this.t});
+  const _BrandVeil({required this.t}) : super(key: const Key('ruled-veil'));
   final double t;
 
-  // Fractions of the whole animation.
-  static const _in = 0.22;
+  static const _in = 0.25;
   static const _outStart = 0.62;
 
   @override
   Widget build(BuildContext context) {
     final nb = AppTheme.notebook;
-
     double veil;
     double lift = 0;
     if (t < _in) {
@@ -156,53 +155,55 @@ class _BrandVeil extends StatelessWidget {
     } else {
       final p = Curves.easeInOut.transform((t - _outStart) / (1 - _outStart));
       veil = 1 - p;
-      lift = -28 * p;
+      lift = -24 * p;
     }
-
-    // The mark pops in a little after the veil, and leaves just before it.
-    final markIn = Curves.easeOutBack.transform(((t - 0.1) / 0.2).clamp(0.0, 1.0));
-    final markOut = 1 - Curves.easeIn.transform(((t - 0.5) / 0.12).clamp(0.0, 1.0));
-    final markOpacity = ((t - 0.1) / 0.12).clamp(0.0, 1.0) * markOut;
-    final wordOpacity = ((t - 0.2) / 0.12).clamp(0.0, 1.0) * markOut;
-
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Transform.translate(
-        offset: Offset(0, lift),
-        child: Opacity(
-          opacity: veil,
-          child: ColoredBox(
-            color: nb.background,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Opacity(
-                    opacity: markOpacity,
-                    child: Transform.scale(
-                      scale: 0.7 + 0.3 * markIn,
-                      child: const RlMark(size: 84),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Opacity(
-                    opacity: wordOpacity,
-                    child: Text(
-                      nb.copy.brand,
-                      style: nb.headline.copyWith(
-                        fontSize: 30,
-                        decoration: TextDecoration.none,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return Transform.translate(
+      offset: Offset(0, lift),
+      child: Opacity(
+        opacity: veil,
+        child: ColoredBox(
+          color: nb.background,
+          child: SizedBox.expand(
+            child: CustomPaint(painter: _RulesPainter(t, nb.accent)),
           ),
         ),
       ),
     );
   }
+}
+
+class _RulesPainter extends CustomPainter {
+  _RulesPainter(this.t, this.color);
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const gap = 36.0;
+    final rows = (size.height / gap).ceil();
+    final paint = Paint()
+      ..color = color.withValues(alpha: 0.35)
+      ..strokeWidth = 1.2;
+    for (var i = 1; i <= rows; i++) {
+      final p = Curves.easeOut
+          .transform(((t - 0.08 - i * 0.008) / 0.3).clamp(0.0, 1.0));
+      if (p <= 0) continue;
+      final y = i * gap;
+      canvas.drawLine(Offset(0, y), Offset(size.width * p, y), paint);
+    }
+    // Margin line, like the red rule on a school notebook.
+    final m = Curves.easeOut.transform(((t - 0.05) / 0.3).clamp(0.0, 1.0));
+    canvas.drawLine(
+      const Offset(72, 0),
+      Offset(72, size.height * m),
+      Paint()
+        ..color = color.withValues(alpha: 0.5)
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RulesPainter old) => old.t != t || old.color != color;
 }
 
 class _Newspaper extends StatelessWidget {

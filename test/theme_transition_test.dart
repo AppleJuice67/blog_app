@@ -46,7 +46,7 @@ void main() {
 
     c.select(AppThemeId.notebook);
     await tester.pump();
-    expect(find.text('RL Notes'), findsOneWidget, reason: 'veil shows the wordmark');
+    expect(find.byKey(const Key('ruled-veil')), findsOneWidget, reason: 'veil shows');
     expect(c.id, AppThemeId.bugle, reason: 'not switched yet');
 
     await tester.pump(const Duration(milliseconds: 40)); // past the swap point
@@ -54,7 +54,7 @@ void main() {
 
     await tester.pumpAndSettle();
     await tester.pump();
-    expect(find.text('RL Notes'), findsNothing, reason: 'veil is gone at the end');
+    expect(find.byKey(const Key('ruled-veil')), findsNothing, reason: 'veil is gone at the end');
     expect(find.text('theme:notebook'), findsOneWidget);
   });
 
