@@ -40,20 +40,21 @@ void main() {
     expect(find.text('theme:bugle'), findsOneWidget);
   });
 
-  testWidgets('to RL Notes: switches and settles without leaving an overlay', (tester) async {
+  testWidgets('to RL Notes: a veil with the RL mark, theme switches behind it', (tester) async {
     final c = ThemeController(initial: AppThemeId.bugle);
     await tester.pumpWidget(_app(c));
 
-    await tester.runAsync(() async {
-      c.select(AppThemeId.notebook);
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
-    await tester.pumpAndSettle();
-    // The transition was started in real time, so let its last step run.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    c.select(AppThemeId.notebook);
     await tester.pump();
+    expect(find.text('RL Notes'), findsOneWidget, reason: 'veil shows the wordmark');
+    expect(c.id, AppThemeId.bugle, reason: 'not switched yet');
+
+    await tester.pump(const Duration(milliseconds: 40)); // past the swap point
     expect(c.id, AppThemeId.notebook);
-    expect(find.byType(RawImage), findsNothing);
+
+    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(find.text('RL Notes'), findsNothing, reason: 'veil is gone at the end');
     expect(find.text('theme:notebook'), findsOneWidget);
   });
 

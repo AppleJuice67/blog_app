@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 
+import '../widgets/notebook/rl_mark.dart';
 import 'app_theme.dart';
 import 'theme_controller.dart';
 
@@ -14,7 +13,8 @@ const kFrontPageAsset = 'assets/images/bugle_front_page.webp';
 /// Plays a short animation while the app switches theme:
 ///  - to Bugle: a newspaper front page spins in, holds, then zooms away
 ///    into the new theme;
-///  - to RL Notes: the old page fades out, revealing the new one.
+///  - to RL Notes: a paper-coloured veil with the RL mark fades in, the theme
+///    switches behind it, and the veil lifts away.
 /// With "reduce motion" on, the theme just changes.
 ///
 /// Sits above the whole app (see `MaterialApp.router(builder:)`).
@@ -36,7 +36,7 @@ class ThemeTransitionHost extends StatefulWidget {
   State<ThemeTransitionHost> createState() => _ThemeTransitionHostState();
 }
 
-enum _Kind { none, newspaper, fade }
+enum _Kind { none, newspaper, brand }
 
 class _ThemeTransitionHostState extends State<ThemeTransitionHost>
     with SingleTickerProviderStateMixin {
@@ -44,7 +44,6 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   late final AnimationController _anim = AnimationController(vsync: this);
 
   _Kind _kind = _Kind.none;
-  ui.Image? _snapshot;
   bool _applied = false;
   VoidCallback? _apply;
 
@@ -52,7 +51,9 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   static const _spinEnd = 0.66;
   static const _holdEnd = 0.77;
   static const _newspaperMs = 3200;
-  static const _fadeMs = 1000;
+  static const _brandMs = 2000;
+  // The brand veil is fully opaque from here; swap the theme then.
+  static const _brandSwapAt = 0.3;
 
   @override
   void initState() {
@@ -74,14 +75,14 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   void dispose() {
     widget.controller.transitionHook = null;
     _anim.dispose();
-    _snapshot?.dispose();
     super.dispose();
   }
 
   void _onTick() {
     // Swap the theme once the picture starts to zoom away, so the new page is
     // what gets revealed behind it.
-    if (_kind == _Kind.newspaper && !_applied && _anim.value >= _holdEnd) {
+    final swapAt = _kind == _Kind.newspaper ? _holdEnd : _brandSwapAt;
+    if (_kind != _Kind.none && !_applied && _anim.value >= swapAt) {
       _applied = true;
       _apply?.call();
     }
@@ -102,32 +103,14 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
       await _anim.forward(from: 0);
       if (!_applied) apply();
     } else {
-      // Photograph the old page, switch underneath, then fade the photo away.
-      ui.Image? shot;
-      try {
-        final boundary =
-            _boundary.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-        shot = await boundary?.toImage(
-          pixelRatio: MediaQuery.of(context).devicePixelRatio,
-        );
-      } catch (_) {
-        shot = null;
-      }
-      if (!mounted) return;
-      apply();
-      if (shot == null) return;
-      _snapshot?.dispose();
-      _snapshot = shot;
-      setState(() => _kind = _Kind.fade);
-      _anim.duration = Duration(milliseconds: (_fadeMs * widget.speed).round());
+      // A soft paper veil with the RL mark; the theme switches behind it.
+      setState(() => _kind = _Kind.brand);
+      _anim.duration = Duration(milliseconds: (_brandMs * widget.speed).round());
       await _anim.forward(from: 0);
+      if (!_applied) apply();
     }
     if (!mounted) return;
-    setState(() {
-      _kind = _Kind.none;
-      _snapshot?.dispose();
-      _snapshot = null;
-    });
+    setState(() => _kind = _Kind.none);
   }
 
   @override
@@ -143,7 +126,7 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
                 animation: _anim,
                 builder: (context, _) => _kind == _Kind.newspaper
                     ? _Newspaper(t: _anim.value)
-                    : _FadeOut(t: _anim.value, image: _snapshot!),
+                    : _BrandVeil(t: _anim.value),
               ),
             ),
           ),
@@ -152,19 +135,71 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   }
 }
 
-class _FadeOut extends StatelessWidget {
-  const _FadeOut({required this.t, required this.image});
+class _BrandVeil extends StatelessWidget {
+  const _BrandVeil({required this.t});
   final double t;
-  final ui.Image image;
+
+  // Fractions of the whole animation.
+  static const _in = 0.22;
+  static const _outStart = 0.62;
 
   @override
   Widget build(BuildContext context) {
-    final eased = Curves.easeInOut.transform(t);
-    return Opacity(
-      opacity: 1 - eased,
+    final nb = AppTheme.notebook;
+
+    double veil;
+    double lift = 0;
+    if (t < _in) {
+      veil = Curves.easeOut.transform(t / _in);
+    } else if (t < _outStart) {
+      veil = 1;
+    } else {
+      final p = Curves.easeInOut.transform((t - _outStart) / (1 - _outStart));
+      veil = 1 - p;
+      lift = -28 * p;
+    }
+
+    // The mark pops in a little after the veil, and leaves just before it.
+    final markIn = Curves.easeOutBack.transform(((t - 0.1) / 0.2).clamp(0.0, 1.0));
+    final markOut = 1 - Curves.easeIn.transform(((t - 0.5) / 0.12).clamp(0.0, 1.0));
+    final markOpacity = ((t - 0.1) / 0.12).clamp(0.0, 1.0) * markOut;
+    final wordOpacity = ((t - 0.2) / 0.12).clamp(0.0, 1.0) * markOut;
+
+    return Directionality(
+      textDirection: TextDirection.ltr,
       child: Transform.translate(
-        offset: Offset(0, -12 * eased),
-        child: RawImage(image: image, fit: BoxFit.fill),
+        offset: Offset(0, lift),
+        child: Opacity(
+          opacity: veil,
+          child: ColoredBox(
+            color: nb.background,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Opacity(
+                    opacity: markOpacity,
+                    child: Transform.scale(
+                      scale: 0.7 + 0.3 * markIn,
+                      child: const RlMark(size: 84),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Opacity(
+                    opacity: wordOpacity,
+                    child: Text(
+                      nb.copy.brand,
+                      style: nb.headline.copyWith(
+                        fontSize: 30,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

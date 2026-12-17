@@ -29,8 +29,19 @@ class NotebookHero extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 860),
             child: Semantics(
               header: true,
-              child: Text(
-                t.copy.heroHeadline,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: t.copy.heroHeadline),
+                    if (t.copy.heroAccent.isNotEmpty) ...[
+                      const TextSpan(text: '\n'),
+                      TextSpan(
+                        text: t.copy.heroAccent,
+                        style: TextStyle(color: t.accent),
+                      ),
+                    ],
+                  ],
+                ),
                 style: t.display.copyWith(
                   fontSize: wide ? 68 : 38,
                   letterSpacing: -0.025 * (wide ? 68 : 38),

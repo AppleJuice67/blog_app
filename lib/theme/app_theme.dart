@@ -426,6 +426,7 @@ class AppCopy {
     required this.navFeed,
     required this.heroKicker,
     required this.heroHeadline,
+    required this.heroAccent,
     required this.heroBody,
     required this.searchHint,
     required this.featuredLabel,
@@ -446,6 +447,8 @@ class AppCopy {
   final String navFeed;
   final String heroKicker;
   final String heroHeadline;
+  /// Second half of the headline, shown in the accent colour (Notebook).
+  final String heroAccent;
   final String heroBody;
   final String searchHint;
   final String featuredLabel;
@@ -470,6 +473,7 @@ class AppCopy {
     navFeed: 'Latest stories',
     heroKicker: 'The Independent Edition',
     heroHeadline: 'Stay curious. Read beyond the headline.',
+    heroAccent: '',
     heroBody: '',
     searchHint: 'Search the archives...',
     featuredLabel: "Editor's pick",
@@ -490,16 +494,17 @@ class AppCopy {
     brand: 'RL Notes',
     navFeed: 'Stories',
     heroKicker: 'Personal journal',
-    heroHeadline: 'Notes on code, college and growing up in tech.',
+    heroHeadline: 'Learn it. Build it.',
+    heroAccent: 'Write it down.',
     heroBody:
-        'Stories, screenshots and small lessons from my journey. Written by one person, for anyone curious.',
+        'A curated collection of my work and experience: projects I have built, lessons I have learned and the stories behind them, documented in one place.',
     searchHint: 'Search stories...',
     featuredLabel: "Editor's pick",
     storyCta: 'Read the story',
     sectionHeading: 'Latest stories',
     emptyTitle: 'No stories yet.',
     emptyBody: 'The first story is on its way. Check back soon.',
-    footerTagline: 'Personal notes on code, college and growing up in tech.',
+    footerTagline: 'A curated collection of my work and experience.',
     loginTitle: 'Author login',
     loginError: 'That email or password is not right. Try again.',
     notFoundTitle: 'This page wandered off',
