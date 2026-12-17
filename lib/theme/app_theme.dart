@@ -426,6 +426,7 @@ class AppCopy {
     required this.navFeed,
     required this.heroKicker,
     required this.heroHeadline,
+    required this.heroAccent,
     required this.heroBody,
     required this.searchHint,
     required this.featuredLabel,
@@ -446,6 +447,8 @@ class AppCopy {
   final String navFeed;
   final String heroKicker;
   final String heroHeadline;
+  /// Second half of the headline, shown in the accent colour (Notebook).
+  final String heroAccent;
   final String heroBody;
   final String searchHint;
   final String featuredLabel;
@@ -470,6 +473,7 @@ class AppCopy {
     navFeed: 'Latest stories',
     heroKicker: 'The Independent Edition',
     heroHeadline: 'Stay curious. Read beyond the headline.',
+    heroAccent: '',
     heroBody: '',
     searchHint: 'Search the archives...',
     featuredLabel: "Editor's pick",
@@ -490,9 +494,10 @@ class AppCopy {
     brand: 'RL Notes',
     navFeed: 'Stories',
     heroKicker: 'Personal journal',
-    heroHeadline: 'Notes on code, college and growing up in tech.',
+    heroHeadline: 'Learn it. Build it.',
+    heroAccent: 'Write it down.',
     heroBody:
-        'Stories, screenshots and small lessons from my journey. Written by one person, for anyone curious.',
+        'Notes on code, college and growing up in tech. Stories, screenshots and small lessons from my journey, written by one person for anyone curious.',
     searchHint: 'Search stories...',
     featuredLabel: "Editor's pick",
     storyCta: 'Read the story',
