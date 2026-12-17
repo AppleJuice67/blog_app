@@ -70,6 +70,7 @@ flutter:
 
   assets:
     - assets/images/bugle_front_page.webp
+    - assets/images/doodles.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
