@@ -2,67 +2,94 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/app_theme.dart';
+import 'doodle_stickers.dart';
 import 'notebook_story_card.dart';
 
 double notebookMargin(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= 700 ? 64 : 20;
 
-/// Eyebrow, big headline and one line of introduction.
+/// Eyebrow, big headline and one line of introduction, with doodle stickers
+/// beside it on wide screens and below it on narrow ones.
 class NotebookHero extends StatelessWidget {
   const NotebookHero({super.key});
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 700;
+    final beside = width >= 960;
+    final size = beside ? 58.0 : (wide ? 68.0 : 38.0);
+
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.copy.heroKicker.toUpperCase(),
+          style: t.eyebrow.copyWith(fontSize: 13, letterSpacing: 0.1 * 13),
+        ),
+        const SizedBox(height: 14),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: Semantics(
+            header: true,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: t.copy.heroHeadline),
+                  if (t.copy.heroAccent.isNotEmpty) ...[
+                    const TextSpan(text: '\n'),
+                    TextSpan(
+                      text: t.copy.heroAccent,
+                      style: TextStyle(color: t.accent),
+                    ),
+                  ],
+                ],
+              ),
+              style: t.display.copyWith(
+                fontSize: size,
+                letterSpacing: -0.025 * size,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Text(
+            t.copy.heroBody,
+            style: t.body.copyWith(
+              fontSize: wide ? 20 : 17,
+              height: 1.6,
+              color: t.muted,
+            ),
+          ),
+        ),
+      ],
+    );
+
     return Padding(
       padding: EdgeInsets.fromLTRB(0, wide ? 72 : 36, 0, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t.copy.heroKicker.toUpperCase(),
-            style: t.eyebrow.copyWith(fontSize: 13, letterSpacing: 0.1 * 13),
-          ),
-          const SizedBox(height: 14),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 980),
-            child: Semantics(
-              header: true,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: t.copy.heroHeadline),
-                    if (t.copy.heroAccent.isNotEmpty) ...[
-                      const TextSpan(text: '\n'),
-                      TextSpan(
-                        text: t.copy.heroAccent,
-                        style: TextStyle(color: t.accent),
-                      ),
-                    ],
-                  ],
+      child: beside
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: text),
+                const SizedBox(width: 32),
+                const SizedBox(width: 360, child: DoodleStickers()),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                text,
+                const SizedBox(height: 12),
+                const Align(
+                  alignment: Alignment.centerRight,
+                  child: SizedBox(width: 220, child: DoodleStickers()),
                 ),
-                style: t.display.copyWith(
-                  fontSize: wide ? 68 : 38,
-                  letterSpacing: -0.025 * (wide ? 68 : 38),
-                ),
-              ),
+              ],
             ),
-          ),
-          const SizedBox(height: 16),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Text(
-              t.copy.heroBody,
-              style: t.body.copyWith(
-                fontSize: wide ? 20 : 17,
-                height: 1.6,
-                color: t.muted,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
