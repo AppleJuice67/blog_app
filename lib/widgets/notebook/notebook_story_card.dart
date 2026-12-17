@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/read_time.dart';
 import '../../utils/server_time.dart';
 import '../owner_actions.dart';
+import 'motion.dart';
 
 /// Opens a story, handing the feed row to the details screen so it can paint
 /// immediately while the full story loads.
@@ -83,7 +84,10 @@ class NotebookCover extends StatelessWidget {
           )
         : placeholder;
 
-    child = ClipRRect(borderRadius: BorderRadius.circular(radius), child: child);
+    child = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: child,
+    );
     if (aspectRatio != null) {
       return AspectRatio(aspectRatio: aspectRatio!, child: child);
     }
@@ -117,29 +121,32 @@ class _CardShellState extends State<_CardShell> {
   Widget build(BuildContext context) {
     final t = context.t;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final lift = _hover && !reduce ? -2.0 : 0.0;
+    final lift = _hover && !reduce ? -4.0 : 0.0;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: AnimatedContainer(
-        duration: reduce ? Duration.zero : const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        transform: Matrix4.translationValues(0, lerpDouble(0, lift, 1)!, 0),
-        decoration: BoxDecoration(
-          color: t.surface,
-          borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(color: t.hairline),
-          boxShadow: t.cardShadow,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(widget.radius),
-          clipBehavior: Clip.antiAlias,
-          child: Semantics(
-            button: true,
-            label: widget.semanticLabel,
-            child: InkWell(onTap: widget.onTap, child: widget.child),
+      child: PressScale(
+        scale: 0.985,
+        child: AnimatedContainer(
+          duration: reduce ? Duration.zero : const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          transform: Matrix4.translationValues(0, lerpDouble(0, lift, 1)!, 0),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(widget.radius),
+            border: Border.all(color: t.hairline),
+            boxShadow: t.cardShadow,
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(widget.radius),
+            clipBehavior: Clip.antiAlias,
+            child: Semantics(
+              button: true,
+              label: widget.semanticLabel,
+              child: InkWell(onTap: widget.onTap, child: widget.child),
+            ),
           ),
         ),
       ),
@@ -175,7 +182,11 @@ String? _category(Map<String, dynamic> post) {
 
 /// One story in the 3-column grid.
 class NotebookStoryCard extends StatelessWidget {
-  const NotebookStoryCard({required this.post, required this.onRefresh, super.key});
+  const NotebookStoryCard({
+    required this.post,
+    required this.onRefresh,
+    super.key,
+  });
 
   final Map<String, dynamic> post;
   final VoidCallback onRefresh;
@@ -294,7 +305,8 @@ class NotebookFeaturedCard extends StatelessWidget {
                 style: t.eyebrow.copyWith(letterSpacing: 0.06 * 12),
               ),
             ),
-            if (category != null) Text(category.toUpperCase(), style: t.eyebrow),
+            if (category != null)
+              Text(category.toUpperCase(), style: t.eyebrow),
           ],
         ),
         const SizedBox(height: 14),
@@ -342,12 +354,18 @@ class NotebookFeaturedCard extends StatelessWidget {
               children: [
                 Expanded(
                   flex: 115,
-                  child: Padding(padding: const EdgeInsets.all(14), child: cover),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: cover,
+                  ),
                 ),
                 Expanded(
                   flex: 100,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 40),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 44,
+                      vertical: 40,
+                    ),
                     child: text,
                   ),
                 ),

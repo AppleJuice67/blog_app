@@ -14,6 +14,7 @@ import '../widgets/bugle/bugle_footer.dart';
 import '../widgets/bugle/bugle_nav_bar.dart';
 import '../widgets/bugle/bugle_story_cta.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
+import '../widgets/notebook/motion.dart';
 import '../widgets/notebook/notebook_home_parts.dart';
 import '../widgets/notebook/notebook_nav_bar.dart';
 import '../widgets/post_card.dart';
@@ -241,26 +242,31 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: kNotebookMaxWidth),
+                  constraints: const BoxConstraints(
+                    maxWidth: kNotebookMaxWidth,
+                  ),
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: margin),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const NotebookHero(),
-                        NotebookFilters(
-                          controller: _searchController,
-                          onSearchChanged: _onSearchChanged,
-                          onClearSearch: () {
-                            _searchController.clear();
-                            _onSearchChanged('');
-                          },
-                          categories: kStoryCategories,
-                          selected: postProvider.categoryFilter,
-                          onCategory: (category) async {
-                            await postProvider.setCategory(category);
-                            _afterFeedChange();
-                          },
+                        FadeUp(
+                          delay: const Duration(milliseconds: 300),
+                          child: NotebookFilters(
+                            controller: _searchController,
+                            onSearchChanged: _onSearchChanged,
+                            onClearSearch: () {
+                              _searchController.clear();
+                              _onSearchChanged('');
+                            },
+                            categories: kStoryCategories,
+                            selected: postProvider.categoryFilter,
+                            onCategory: (category) async {
+                              await postProvider.setCategory(category);
+                              _afterFeedChange();
+                            },
+                          ),
                         ),
                         KeyedSubtree(
                           key: _storiesKey,
@@ -300,7 +306,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: margin),
-                      child: NotebookFooter(isLoggedIn: authProvider.isLoggedIn),
+                      child: NotebookFooter(
+                        isLoggedIn: authProvider.isLoggedIn,
+                      ),
                     ),
                   ),
                 ),
@@ -414,10 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text('No stories match.', style: context.t.headline),
             const SizedBox(height: 8),
-            Text(
-              'Try a different search or category.',
-              style: context.t.body,
-            ),
+            Text('Try a different search or category.', style: context.t.body),
             const SizedBox(height: 16),
             BugleButton(
               label: 'Clear filters',
@@ -521,9 +526,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: context.t.surface,
         border: Border.all(color: context.t.ink, width: 2),
-        boxShadow: [
-          BoxShadow(color: context.t.ink, offset: Offset(4, 4)),
-        ],
+        boxShadow: [BoxShadow(color: context.t.ink, offset: Offset(4, 4))],
       ),
       child: Stack(
         children: [
@@ -578,9 +581,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   'Read beyond the headline.',
                   textAlign: TextAlign.center,
-                  style: context.t.display.copyWith(
-                    color: context.t.accent,
-                  ),
+                  style: context.t.display.copyWith(color: context.t.accent),
                 ),
               ],
             ),
@@ -741,10 +742,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Explore all stories',
-                        style: context.t.headline,
-                      ),
+                      Text('Explore all stories', style: context.t.headline),
                       Text(
                         'Page ${postProvider.currentPage + 1}',
                         style: context.t.caption,

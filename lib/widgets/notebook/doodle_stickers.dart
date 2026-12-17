@@ -13,6 +13,7 @@ class DoodleStickers extends StatefulWidget {
 
 class _DoodleStickersState extends State<DoodleStickers>
     with SingleTickerProviderStateMixin {
+  bool _hover = false;
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 4),
@@ -36,19 +37,34 @@ class _DoodleStickersState extends State<DoodleStickers>
 
   @override
   Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return ExcludeSemantics(
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, -6 * Curves.easeInOut.transform(_c.value)),
-          child: child,
-        ),
-        // The picture has empty margin at the bottom; crop it away.
-        child: ClipRect(
-          child: Align(
-            alignment: Alignment.topCenter,
-            heightFactor: 720 / 900,
-            child: Image.asset(kDoodlesAsset, fit: BoxFit.fitWidth),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: AnimatedScale(
+          scale: _hover && !reduce ? 1.05 : 1,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutBack,
+          child: AnimatedRotation(
+            turns: _hover && !reduce ? -0.012 : 0,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutBack,
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, child) => Transform.translate(
+                offset: Offset(0, -6 * Curves.easeInOut.transform(_c.value)),
+                child: child,
+              ),
+              // The picture has empty margin at the bottom; crop it away.
+              child: ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: 720 / 900,
+                  child: Image.asset(kDoodlesAsset, fit: BoxFit.fitWidth),
+                ),
+              ),
+            ),
           ),
         ),
       ),

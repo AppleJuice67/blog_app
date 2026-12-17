@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../theme/app_theme.dart';
 import 'doodle_stickers.dart';
+import 'motion.dart';
 import 'notebook_story_card.dart';
 
 double notebookMargin(BuildContext context) =>
@@ -24,44 +25,52 @@ class NotebookHero extends StatelessWidget {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          t.copy.heroKicker.toUpperCase(),
-          style: t.eyebrow.copyWith(fontSize: 13, letterSpacing: 0.1 * 13),
+        FadeUp(
+          child: Text(
+            t.copy.heroKicker.toUpperCase(),
+            style: t.eyebrow.copyWith(fontSize: 13, letterSpacing: 0.1 * 13),
+          ),
         ),
         const SizedBox(height: 14),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 980),
-          child: Semantics(
-            header: true,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: t.copy.heroHeadline),
-                  if (t.copy.heroAccent.isNotEmpty) ...[
-                    const TextSpan(text: '\n'),
-                    TextSpan(
-                      text: t.copy.heroAccent,
-                      style: TextStyle(color: t.accent),
-                    ),
+        FadeUp(
+          delay: const Duration(milliseconds: 90),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 980),
+            child: Semantics(
+              header: true,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: t.copy.heroHeadline),
+                    if (t.copy.heroAccent.isNotEmpty) ...[
+                      const TextSpan(text: '\n'),
+                      TextSpan(
+                        text: t.copy.heroAccent,
+                        style: TextStyle(color: t.accent),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-              style: t.display.copyWith(
-                fontSize: size,
-                letterSpacing: -0.025 * size,
+                ),
+                style: t.display.copyWith(
+                  fontSize: size,
+                  letterSpacing: -0.025 * size,
+                ),
               ),
             ),
           ),
         ),
         const SizedBox(height: 16),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Text(
-            t.copy.heroBody,
-            style: t.body.copyWith(
-              fontSize: wide ? 20 : 17,
-              height: 1.6,
-              color: t.muted,
+        FadeUp(
+          delay: const Duration(milliseconds: 180),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Text(
+              t.copy.heroBody,
+              style: t.body.copyWith(
+                fontSize: wide ? 20 : 17,
+                height: 1.6,
+                color: t.muted,
+              ),
             ),
           ),
         ),
@@ -76,7 +85,14 @@ class NotebookHero extends StatelessWidget {
               children: [
                 Expanded(child: text),
                 const SizedBox(width: 32),
-                const SizedBox(width: 360, child: DoodleStickers()),
+                const SizedBox(
+                  width: 360,
+                  child: FadeUp(
+                    delay: Duration(milliseconds: 260),
+                    offset: 28,
+                    child: DoodleStickers(),
+                  ),
+                ),
               ],
             )
           : Column(
@@ -86,7 +102,14 @@ class NotebookHero extends StatelessWidget {
                 const SizedBox(height: 12),
                 const Align(
                   alignment: Alignment.centerRight,
-                  child: SizedBox(width: 220, child: DoodleStickers()),
+                  child: SizedBox(
+                    width: 220,
+                    child: FadeUp(
+                      delay: Duration(milliseconds: 260),
+                      offset: 28,
+                      child: DoodleStickers(),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -177,7 +200,11 @@ class NotebookFilters extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, required this.onTap});
+  const _Chip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;
@@ -190,26 +217,30 @@ class _Chip extends StatelessWidget {
       button: true,
       selected: selected,
       label: '$label category',
-      child: Material(
-        color: selected ? t.ink : t.surface,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? t.ink : t.hairline),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            height: 44,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Center(
-                widthFactor: 1,
-                child: ExcludeSemantics(
-                  child: Text(
-                    label,
-                    style: t.button.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: selected ? Colors.white : t.ink,
+      child: PressScale(
+        child: Material(
+          animationDuration: const Duration(milliseconds: 220),
+          color: selected ? t.ink : t.surface,
+          shape: StadiumBorder(
+            side: BorderSide(color: selected ? t.ink : t.hairline),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              height: 44,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Center(
+                  widthFactor: 1,
+                  child: ExcludeSemantics(
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 220),
+                      style: t.button.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: selected ? Colors.white : t.ink,
+                      ),
+                      child: Text(label),
                     ),
                   ),
                 ),
@@ -254,7 +285,10 @@ class NotebookStories extends StatelessWidget {
         if (featured != null)
           Padding(
             padding: EdgeInsets.only(top: wide ? 28 : 20),
-            child: NotebookFeaturedCard(post: featured, onRefresh: onRefresh),
+            child: FadeUp(
+              delay: const Duration(milliseconds: 380),
+              child: NotebookFeaturedCard(post: featured, onRefresh: onRefresh),
+            ),
           ),
         if (grid.isNotEmpty) ...[
           SizedBox(height: wide ? 48 : 28),
@@ -286,10 +320,18 @@ class NotebookStories extends StatelessWidget {
                 spacing: gap,
                 runSpacing: gap,
                 children: [
-                  for (final post in grid)
+                  for (var i = 0; i < grid.length; i++)
                     SizedBox(
                       width: cardWidth,
-                      child: NotebookStoryCard(post: post, onRefresh: onRefresh),
+                      child: FadeUp(
+                        delay: Duration(
+                          milliseconds: 440 + (i < 6 ? i : 6) * 80,
+                        ),
+                        child: NotebookStoryCard(
+                          post: grid[i],
+                          onRefresh: onRefresh,
+                        ),
+                      ),
                     ),
                 ],
               );
@@ -341,11 +383,15 @@ class NotebookPager extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: wide ? 56 : 32, bottom: wide ? 72 : 40),
       child: Row(
-        mainAxisAlignment:
-            wide ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: wide
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.spaceBetween,
         children: [
           previous,
-          Padding(padding: EdgeInsets.symmetric(horizontal: wide ? 16 : 0), child: label),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: wide ? 16 : 0),
+            child: label,
+          ),
           next,
         ],
       ),
@@ -499,7 +545,9 @@ class NotebookFooter extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(
                   'Author login',
-                  style: t.caption.copyWith(decoration: TextDecoration.underline),
+                  style: t.caption.copyWith(
+                    decoration: TextDecoration.underline,
+                  ),
                 ),
               ),
             ),
@@ -513,16 +561,28 @@ class NotebookFooter extends StatelessWidget {
     final tagline = Text(t.copy.footerTagline, style: t.caption);
 
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: t.hairline))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: t.hairline)),
+      ),
       padding: EdgeInsets.symmetric(vertical: wide ? 40 : 32),
       child: wide
           ? Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [brand, Flexible(child: tagline), links],
+              children: [
+                brand,
+                Flexible(child: tagline),
+                links,
+              ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [brand, const SizedBox(height: 16), tagline, const SizedBox(height: 16), links],
+              children: [
+                brand,
+                const SizedBox(height: 16),
+                tagline,
+                const SizedBox(height: 16),
+                links,
+              ],
             ),
     );
   }
