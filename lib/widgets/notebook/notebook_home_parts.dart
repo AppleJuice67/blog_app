@@ -26,7 +26,7 @@ class NotebookHero extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 860),
+            constraints: const BoxConstraints(maxWidth: 980),
             child: Semantics(
               header: true,
               child: Text.rich(
