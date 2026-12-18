@@ -48,6 +48,7 @@ class NotebookHero extends StatelessWidget {
                   ],
                 ],
                 caretColor: t.accent,
+                onceKey: 'home-hero',
                 style: t.display.copyWith(
                   fontSize: size,
                   letterSpacing: -0.025 * size,

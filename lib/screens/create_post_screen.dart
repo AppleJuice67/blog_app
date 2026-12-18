@@ -154,7 +154,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     List<String> imageUrls = [];
 
     for (final image in selectedImages) {
-      final fileName = '${DateTime.now().millisecondsSinceEpoch}_${image.name}';
+      // Storage keys dislike spaces and symbols; keep the name URL-safe.
+      final safeName = image.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}_$safeName';
 
       await Supabase.instance.client.storage
           .from('post-images')

@@ -17,6 +17,7 @@ class TypedText extends StatefulWidget {
     required this.style,
     this.delay = const Duration(milliseconds: 500),
     this.caretColor,
+    this.onceKey,
     super.key,
   });
 
@@ -24,6 +25,16 @@ class TypedText extends StatefulWidget {
   final TextStyle style;
   final Duration delay;
   final Color? caretColor;
+
+  /// When set, the text types out only the first time this key is seen in a
+  /// session; coming back to the page shows it complete.
+  final String? onceKey;
+
+  static final Set<String> _played = {};
+
+  /// Forgets what has been played (tests use this).
+  @visibleForTesting
+  static void resetPlayed() => _played.clear();
 
   @override
   State<TypedText> createState() => _TypedTextState();
@@ -43,7 +54,9 @@ class _TypedTextState extends State<TypedText>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    final key = widget.onceKey;
+    final seen = key != null && !TypedText._played.add(key);
+    if (seen || MediaQuery.disableAnimationsOf(context)) {
       _c.value = 1;
     } else {
       _c.forward();
