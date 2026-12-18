@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'story_image.dart';
+
 /// Shows a picture in full, never cropped. Any space left over (when the
 /// picture's shape differs from the box) is filled with a soft blurred copy of
 /// the same picture, so cards stay tidy at every size.
@@ -32,14 +34,14 @@ class FullImage extends StatelessWidget {
             ),
             child: Opacity(
               opacity: 0.6,
-              child: Image.network(
+              child: storyImage(
                 url,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
           ),
-          Image.network(
+          storyImage(
             url,
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) =>

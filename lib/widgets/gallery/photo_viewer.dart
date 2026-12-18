@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
+import '../story_image.dart';
 
 /// Opens the full-screen photo viewer with a quick fade and gentle scale
 /// (instant when the system asks for reduced motion).
@@ -16,8 +17,12 @@ Future<void> showPhotoViewer(
     PageRouteBuilder<void>(
       opaque: false,
       barrierColor: Colors.transparent,
-      transitionDuration: reduce ? Duration.zero : const Duration(milliseconds: 200),
-      reverseTransitionDuration: reduce ? Duration.zero : const Duration(milliseconds: 160),
+      transitionDuration: reduce
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      reverseTransitionDuration: reduce
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
       pageBuilder: (_, _, _) => PhotoViewer(
         urls: urls,
         initialIndex: initialIndex,
@@ -26,9 +31,10 @@ Future<void> showPhotoViewer(
       transitionsBuilder: (_, animation, _, child) => FadeTransition(
         opacity: animation,
         child: ScaleTransition(
-          scale: Tween<double>(begin: 0.97, end: 1).animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          ),
+          scale: Tween<double>(
+            begin: 0.97,
+            end: 1,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
           child: child,
         ),
       ),
@@ -118,7 +124,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final thumbs = _count > 1;
 
     final top = wide ? 90.0 : 84.0;
-    final bottom = (thumbs ? (wide ? 150.0 : 140.0) : 40.0) + (hasCaption ? 40 : 0);
+    final bottom =
+        (thumbs ? (wide ? 150.0 : 140.0) : 40.0) + (hasCaption ? 40 : 0);
     final side = wide ? 140.0 : 16.0;
 
     return Focus(
@@ -256,7 +263,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
                     ? const SizedBox.shrink()
                     : Center(
                         child: Text(
-                          thumbs ? 'Swipe to move · pinch to zoom' : 'Pinch to zoom',
+                          thumbs
+                              ? 'Swipe to move · pinch to zoom'
+                              : 'Pinch to zoom',
                           style: t.caption.copyWith(
                             fontSize: 12,
                             color: const Color(0xFFAEB4C2),
@@ -269,7 +278,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
                   right: 28,
                   bottom: 30,
                   child: Text(
-                    thumbs ? 'Esc to close · arrow keys to move' : 'Esc to close',
+                    thumbs
+                        ? 'Esc to close · arrow keys to move'
+                        : 'Esc to close',
                     style: t.caption.copyWith(
                       fontSize: 12,
                       color: const Color(0xFFAEB4C2),
@@ -300,7 +311,11 @@ class _Pill extends StatelessWidget {
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.label, required this.onTap});
+  const _RoundButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -372,13 +387,15 @@ class _Thumbnails extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: i == current ? Colors.white : Colors.transparent,
+                          color: i == current
+                              ? Colors.white
+                              : Colors.transparent,
                           width: 2,
                         ),
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(6),
-                        child: Image.network(
+                        child: storyImage(
                           urls[i],
                           fit: BoxFit.cover,
                           cacheWidth: 160,
@@ -443,7 +460,7 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
         child: Center(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(
+            child: storyImage(
               widget.url,
               fit: BoxFit.contain,
               loadingBuilder: (context, child, progress) => progress == null

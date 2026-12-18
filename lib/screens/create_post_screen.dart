@@ -12,7 +12,7 @@ import '../providers/post_provider.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_publish_checklist.dart';
-import '../widgets/bugle/bugle_story_preview.dart';
+import '../widgets/story_preview.dart';
 import '../widgets/bugle/bugle_text_field.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
 import '../widgets/web_painter.dart';
@@ -290,21 +290,20 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (selectedCategory != null &&
-                            selectedCategory!.isNotEmpty) ...[
-                          BugleEyebrow(selectedCategory!.toUpperCase()),
-                          const SizedBox(height: 12),
-                        ],
-                        BugleStoryPreview(
+                        StoryPreview(
                           title: titleController.text,
                           subtitle: subtitleController.text,
                           content: contentController.text,
-                          imageBytes: selectedImageBytes.isNotEmpty
-                              ? selectedImageBytes.first
-                              : null,
-                          imageUrl: existingImages.isEmpty
-                              ? null
-                              : existingImages.first['url'] as String?,
+                          category: selectedCategory,
+                          imageUrls: [
+                            for (final img in existingImages)
+                              img['url'] as String,
+                            for (final bytes in selectedImageBytes)
+                              Uri.dataFromBytes(
+                                bytes,
+                                mimeType: 'image/jpeg',
+                              ).toString(),
+                          ],
                         ),
                       ],
                     ),
