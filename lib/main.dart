@@ -48,6 +48,7 @@ class MyApp extends StatelessWidget {
       routerConfig: appRouter,
       builder: (context, child) => ThemeTransitionHost(
         controller: context.read<ThemeController>(),
+        intro: true,
         child: child ?? const SizedBox.shrink(),
       ),
       // Skip the theme cross-fade when the system asks for less motion.
