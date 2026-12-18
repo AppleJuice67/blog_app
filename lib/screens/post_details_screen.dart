@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/reaction_bar.dart';
+import '../widgets/skeleton.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -171,7 +173,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     ],
                   ),
                 )
-              : CircularProgressIndicator(color: context.t.accent),
+              : const ArticleSkeleton(),
         ),
       );
     }
@@ -237,6 +239,19 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     children: [
                       _buildArticleHeader(post),
                       _buildArticle(post),
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 960),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ReactionBar(
+                              postId: widget.postId,
+                              allowed:
+                                  (post['allow_reactions'] as bool?) ?? true,
+                            ),
+                          ),
+                        ),
+                      ),
                       if (relatedPosts.isNotEmpty) ...[
                         const SizedBox(height: 32),
                         Center(
