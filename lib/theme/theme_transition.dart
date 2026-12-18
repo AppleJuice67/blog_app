@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../utils/intro_gate.dart';
 import 'app_theme.dart';
 import 'theme_controller.dart';
 
@@ -29,6 +30,7 @@ class ThemeTransitionHost extends StatefulWidget {
     required this.child,
     this.speed = 1.0,
     this.intro = false,
+    this.introGate,
     super.key,
   });
 
@@ -41,6 +43,10 @@ class ThemeTransitionHost extends StatefulWidget {
   /// Plays the current look's animation once when the app first opens or the
   /// page is reloaded. A tap skips it; reduced motion turns it off.
   final bool intro;
+
+  /// Decides whether the opening animation plays this time. By default it
+  /// plays once per session and only on the home page (see [shouldPlayIntro]).
+  final bool Function()? introGate;
 
   @override
   State<ThemeTransitionHost> createState() => _ThemeTransitionHostState();
@@ -89,6 +95,7 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
     if (_introChecked) return;
     _introChecked = true;
     if (!widget.intro || MediaQuery.disableAnimationsOf(context)) return;
+    if (!(widget.introGate ?? shouldPlayIntro)()) return;
     // Set up before the first frame is built, so the page never flashes
     // before the animation covers it.
     final bugle = widget.controller.id == AppThemeId.bugle;

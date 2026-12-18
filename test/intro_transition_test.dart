@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:blog_app/theme/app_theme.dart';
 import 'package:blog_app/theme/theme_controller.dart';
 import 'package:blog_app/theme/theme_transition.dart';
+import 'package:blog_app/utils/intro_gate.dart';
+import 'package:blog_app/utils/session_flag_stub.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,6 +14,7 @@ Widget _app(
   ThemeController c, {
   bool intro = true,
   bool reduceMotion = false,
+  bool Function()? gate,
 }) => MaterialApp(
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
@@ -19,6 +22,7 @@ Widget _app(
       controller: c,
       speed: 0.05,
       intro: intro,
+      introGate: gate ?? () => true,
       child: child!,
     ),
   ),
@@ -66,6 +70,31 @@ void main() {
       },
     );
   }
+
+  testWidgets('the gate can keep the animation from playing', (tester) async {
+    final c = ThemeController(initial: AppThemeId.notebook);
+    await tester.pumpWidget(_app(c, gate: () => false));
+    expect(find.byKey(const Key('ruled-veil')), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  test('only the home address counts as home', () {
+    expect(isHomeAddress(''), isTrue);
+    expect(isHomeAddress('/'), isTrue);
+    expect(isHomeAddress('/?q=x'), isTrue);
+    expect(isHomeAddress('/post/4'), isFalse);
+    expect(isHomeAddress('/login'), isFalse);
+  });
+
+  test('the session flag is true once, then false', () {
+    expect(
+      firstTimeThisSession('t-${DateTime.now().microsecondsSinceEpoch}'),
+      isTrue,
+    );
+    const k = 'same-key-twice';
+    expect(firstTimeThisSession(k), isTrue);
+    expect(firstTimeThisSession(k), isFalse);
+  });
 
   testWidgets('a tap skips the opening animation', (tester) async {
     final c = ThemeController(initial: AppThemeId.notebook);
