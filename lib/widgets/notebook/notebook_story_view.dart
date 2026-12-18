@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/read_time.dart';
 import '../../utils/server_time.dart';
+import '../reading_overlay.dart';
 import 'notebook_article.dart';
 import 'notebook_home_parts.dart';
 import 'notebook_nav_bar.dart';
@@ -17,6 +18,7 @@ class NotebookStoryView extends StatelessWidget {
     required this.post,
     required this.imageUrls,
     required this.related,
+    required this.outline,
     required this.isLoggedIn,
     required this.isOwner,
     required this.onBack,
@@ -30,6 +32,7 @@ class NotebookStoryView extends StatelessWidget {
   final Map<String, dynamic> post;
   final List<String> imageUrls;
   final List<Map<String, dynamic>> related;
+  final StoryOutline outline;
   final bool isLoggedIn;
   final bool isOwner;
   final VoidCallback onBack;
@@ -148,7 +151,11 @@ class NotebookStoryView extends StatelessWidget {
             constraints: BoxConstraints(maxWidth: 700 + margin * 2),
             child: Padding(
               padding: EdgeInsets.fromLTRB(margin, wide ? 36 : 24, margin, 24),
-              child: NotebookArticle(content: content, imageUrls: imageUrls),
+              child: NotebookArticle(
+                content: content,
+                imageUrls: imageUrls,
+                outline: outline,
+              ),
             ),
           ),
         ),

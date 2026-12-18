@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/app_theme.dart';
+import '../typed_text.dart';
 import 'doodle_stickers.dart';
 import 'motion.dart';
 import 'notebook_story_card.dart';
@@ -38,19 +39,15 @@ class NotebookHero extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 980),
             child: Semantics(
               header: true,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: t.copy.heroHeadline),
-                    if (t.copy.heroAccent.isNotEmpty) ...[
-                      const TextSpan(text: '\n'),
-                      TextSpan(
-                        text: t.copy.heroAccent,
-                        style: TextStyle(color: t.accent),
-                      ),
-                    ],
+              child: TypedText(
+                segments: [
+                  TypedSegment(t.copy.heroHeadline),
+                  if (t.copy.heroAccent.isNotEmpty) ...[
+                    const TypedSegment('\n'),
+                    TypedSegment(t.copy.heroAccent, TextStyle(color: t.accent)),
                   ],
-                ),
+                ],
+                caretColor: t.accent,
                 style: t.display.copyWith(
                   fontSize: size,
                   letterSpacing: -0.025 * size,
