@@ -235,7 +235,7 @@ class _Chip extends StatelessWidget {
                       duration: const Duration(milliseconds: 220),
                       style: t.button.copyWith(
                         fontWeight: FontWeight.w500,
-                        color: selected ? Colors.white : t.ink,
+                        color: selected ? t.onAccent : t.ink,
                       ),
                       child: Text(label),
                     ),
@@ -415,7 +415,7 @@ class _PagerButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final enabled = onTap != null;
-    final fg = primary ? Colors.white : t.ink;
+    final fg = primary ? t.onAccent : t.ink;
     final children = [
       if (!trailingIcon) Icon(icon, size: 22, color: fg),
       Text(label, style: t.button.copyWith(color: fg)),

@@ -26,7 +26,7 @@ class BugleButton extends StatelessWidget {
     final t = context.t;
     final nb = t.isNotebook;
     final spinnerColor = switch (variant) {
-      BugleButtonVariant.primary => nb ? Colors.white : t.surface,
+      BugleButtonVariant.primary => nb ? t.onAccent : t.surface,
       BugleButtonVariant.secondary => t.ink,
       BugleButtonVariant.text => t.link,
     };
@@ -60,9 +60,9 @@ class BugleButton extends StatelessWidget {
           onPressed: callback,
           style: ElevatedButton.styleFrom(
             backgroundColor: t.accent,
-            foregroundColor: nb ? Colors.white : t.surface,
+            foregroundColor: nb ? t.onAccent : t.surface,
             disabledBackgroundColor: nb ? t.accent.withValues(alpha: 0.5) : null,
-            disabledForegroundColor: nb ? Colors.white : null,
+            disabledForegroundColor: nb ? t.onAccent : null,
             elevation: nb ? 0 : 6,
             shadowColor: t.ink,
             minimumSize: minSize,

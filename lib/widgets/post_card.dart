@@ -131,9 +131,9 @@ class PostCard extends StatelessWidget {
                   aspectRatio: featured ? 2 : 16 / 9,
                   child: FullImage(
                     url: imageUrl!,
-                    background: Colors.grey.shade200,
+                    background: context.t.night ? context.t.surface : Colors.grey.shade200,
                     onError: () => Container(
-                      color: Colors.grey.shade200,
+                      color: context.t.night ? context.t.surface : Colors.grey.shade200,
                       child: Icon(Icons.broken_image, color: context.t.ink),
                     ),
                   ),

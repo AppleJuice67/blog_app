@@ -27,6 +27,8 @@ enum AppThemeId {
 class AppTheme extends ThemeExtension<AppTheme> {
   const AppTheme({
     required this.id,
+    required this.night,
+    required this.onAccent,
     required this.background,
     required this.surface,
     required this.ink,
@@ -61,6 +63,12 @@ class AppTheme extends ThemeExtension<AppTheme> {
   });
 
   final AppThemeId id;
+
+  /// True for the dark (night) version of the theme.
+  final bool night;
+
+  /// Text and icons placed on [accent] (buttons, selected chips).
+  final Color onAccent;
 
   // ---- Colors
   final Color background;
@@ -114,48 +122,64 @@ class AppTheme extends ThemeExtension<AppTheme> {
 
   /// The original Daily Bugle look. Values come from [AppColors] and
   /// [AppTextStyles], so nothing changes visually.
-  static final AppTheme bugle = AppTheme(
-    id: AppThemeId.bugle,
-    background: AppColors.newsprint,
-    surface: AppColors.paper,
-    ink: AppColors.ink,
-    inkSoft: AppColors.inkSoft,
-    muted: AppColors.mutedText,
-    accent: AppColors.spideyRed,
-    accentDark: AppColors.spideyRedDark,
-    link: AppColors.linkBlue,
-    accentSoft: const Color(0xFFF6E3E0),
-    warm: AppColors.spideyBlue,
-    hairline: AppColors.hairline,
-    fieldBorder: AppColors.ink,
-    success: const Color(0xFF1B7F4B),
-    error: AppColors.spideyRedDark,
-    errorBackground: const Color(0xFFFCEAE8),
-    viewerBackground: AppColors.ink,
-    display: AppTextStyles.display,
-    headline: AppTextStyles.headline,
-    eyebrow: AppTextStyles.eyebrow,
-    bodyLarge: AppTextStyles.bodyLarge,
-    body: AppTextStyles.body,
-    caption: AppTextStyles.caption,
-    button: AppTextStyles.button,
-    borderWidth: 2,
-    borderColor: AppColors.ink,
-    radiusButton: 8,
-    radiusCard: 0,
-    radiusFeatured: 0,
-    radiusChip: 0,
-    cardShadow: const [BoxShadow(color: AppColors.ink, offset: Offset(4, 4))],
-    copy: AppCopy.bugle,
-  );
+  static final AppTheme bugle = _buildBugle(night: false);
+  static final AppTheme bugleNight = _buildBugle(night: true);
+
+  static AppTheme _buildBugle({required bool night}) {
+    // Night edition: the paper printed in reverse. Light values are the
+    // original Bugle colours, unchanged.
+    final ink = night ? const Color(0xFFEDE6D3) : AppColors.ink;
+    final inkSoft = night ? const Color(0xFFD8D1BF) : AppColors.inkSoft;
+    final muted = night ? const Color(0xFFA39D8E) : AppColors.mutedText;
+    final accent = night ? const Color(0xFFE5574B) : AppColors.spideyRed;
+
+    return AppTheme(
+      id: AppThemeId.bugle,
+      night: night,
+      onAccent: night ? const Color(0xFF121110) : Colors.white,
+      background: night ? const Color(0xFF121110) : AppColors.newsprint,
+      surface: night ? const Color(0xFF1B1A18) : AppColors.paper,
+      ink: ink,
+      inkSoft: inkSoft,
+      muted: muted,
+      accent: accent,
+      accentDark: night ? const Color(0xFFC0392B) : AppColors.spideyRedDark,
+      link: night ? const Color(0xFF6FB1E6) : AppColors.linkBlue,
+      accentSoft: night ? const Color(0xFF3A1E1B) : const Color(0xFFF6E3E0),
+      warm: night ? const Color(0xFF5AA9E6) : AppColors.spideyBlue,
+      hairline: night ? const Color(0x2EEDE6D3) : AppColors.hairline,
+      fieldBorder: ink,
+      success: night ? const Color(0xFF4CC38A) : const Color(0xFF1B7F4B),
+      error: night ? const Color(0xFFFF8A80) : AppColors.spideyRedDark,
+      errorBackground: night ? const Color(0xFF3A1F1D) : const Color(0xFFFCEAE8),
+      viewerBackground: night ? Colors.black : AppColors.ink,
+      display: AppTextStyles.display.copyWith(color: ink),
+      headline: AppTextStyles.headline.copyWith(color: ink),
+      eyebrow: AppTextStyles.eyebrow.copyWith(color: accent),
+      bodyLarge: AppTextStyles.bodyLarge.copyWith(color: inkSoft),
+      body: AppTextStyles.body.copyWith(color: inkSoft),
+      caption: AppTextStyles.caption.copyWith(color: muted),
+      button: AppTextStyles.button,
+      borderWidth: 2,
+      borderColor: ink,
+      radiusButton: 8,
+      radiusCard: 0,
+      radiusFeatured: 0,
+      radiusChip: 0,
+      cardShadow: [BoxShadow(color: ink, offset: const Offset(4, 4))],
+      copy: AppCopy.bugle,
+    );
+  }
 
   /// The clean, modern "Notebook" look.
-  static final AppTheme notebook = _buildNotebook();
+  static final AppTheme notebook = _buildNotebook(night: false);
+  static final AppTheme notebookNight = _buildNotebook(night: true);
 
-  static AppTheme _buildNotebook() {
-    const ink = Color(0xFF15171C);
-    const muted = Color(0xFF5B6270);
-    const accent = Color(0xFF3A4BDB);
+  static AppTheme _buildNotebook({required bool night}) {
+    final ink = night ? const Color(0xFFECE9E1) : const Color(0xFF15171C);
+    final muted = night ? const Color(0xFF9AA0AC) : const Color(0xFF5B6270);
+    final accent = night ? const Color(0xFF93A0FF) : const Color(0xFF3A4BDB);
+    final shadow = night ? const Color(0x66000000) : const Color(0x0F15171C);
 
     TextStyle serif(double size, FontWeight weight, {double? height, double? spacing}) =>
         GoogleFonts.sourceSerif4(
@@ -165,33 +189,35 @@ class AppTheme extends ThemeExtension<AppTheme> {
           letterSpacing: spacing,
           color: ink,
         );
-    TextStyle sans(double size, FontWeight weight, {double? height, double? spacing, Color color = ink}) =>
+    TextStyle sans(double size, FontWeight weight, {double? height, double? spacing, Color? color}) =>
         GoogleFonts.inter(
           fontSize: size,
           fontWeight: weight,
           height: height,
           letterSpacing: spacing,
-          color: color,
+          color: color ?? ink,
         );
 
     return AppTheme(
       id: AppThemeId.notebook,
-      background: const Color(0xFFFAF9F6),
-      surface: Colors.white,
+      night: night,
+      onAccent: night ? const Color(0xFF14161B) : Colors.white,
+      background: night ? const Color(0xFF14161B) : const Color(0xFFFAF9F6),
+      surface: night ? const Color(0xFF1C1F26) : Colors.white,
       ink: ink,
       inkSoft: ink,
       muted: muted,
       accent: accent,
-      accentDark: const Color(0xFF2B39B5),
+      accentDark: night ? const Color(0xFFB4BEFF) : const Color(0xFF2B39B5),
       link: accent,
-      accentSoft: const Color(0xFFECEEFD),
-      warm: const Color(0xFFC4541F),
-      hairline: const Color(0xFFE7E4DC),
-      fieldBorder: const Color(0xFFCFCBBF),
-      success: const Color(0xFF1B7F4B),
-      error: const Color(0xFFB42318),
-      errorBackground: const Color(0xFFFEF3F2),
-      viewerBackground: const Color(0xFF0F1115),
+      accentSoft: night ? const Color(0xFF262B4D) : const Color(0xFFECEEFD),
+      warm: night ? const Color(0xFFF0925C) : const Color(0xFFC4541F),
+      hairline: night ? const Color(0xFF2B2F38) : const Color(0xFFE7E4DC),
+      fieldBorder: night ? const Color(0xFF3A3F4B) : const Color(0xFFCFCBBF),
+      success: night ? const Color(0xFF4CC38A) : const Color(0xFF1B7F4B),
+      error: night ? const Color(0xFFFF8A80) : const Color(0xFFB42318),
+      errorBackground: night ? const Color(0xFF3A1F1D) : const Color(0xFFFEF3F2),
+      viewerBackground: night ? const Color(0xFF0A0B0E) : const Color(0xFF0F1115),
       display: serif(68, FontWeight.w700, height: 1.05, spacing: -0.025 * 68),
       headline: serif(30, FontWeight.w700, height: 1.2),
       eyebrow: sans(12, FontWeight.w600, spacing: 0.08 * 12, color: accent),
@@ -200,27 +226,30 @@ class AppTheme extends ThemeExtension<AppTheme> {
       caption: sans(14, FontWeight.w400, color: muted),
       button: sans(15, FontWeight.w600),
       borderWidth: 1,
-      borderColor: const Color(0xFFE7E4DC),
+      borderColor: night ? const Color(0xFF2B2F38) : const Color(0xFFE7E4DC),
       radiusButton: 12,
       radiusCard: 18,
       radiusFeatured: 22,
       radiusChip: 999,
-      cardShadow: const [
-        BoxShadow(color: Color(0x0F15171C), blurRadius: 2, offset: Offset(0, 1)),
-        BoxShadow(color: Color(0x0F15171C), blurRadius: 24, offset: Offset(0, 8)),
+      cardShadow: [
+        BoxShadow(color: shadow, blurRadius: 2, offset: const Offset(0, 1)),
+        BoxShadow(color: shadow, blurRadius: 24, offset: const Offset(0, 8)),
       ],
       copy: AppCopy.notebook,
     );
   }
 
-  static AppTheme of(AppThemeId id) =>
-      id == AppThemeId.notebook ? notebook : bugle;
+  static AppTheme of(AppThemeId id, {bool night = false}) =>
+      id == AppThemeId.notebook
+      ? (night ? notebookNight : notebook)
+      : (night ? bugleNight : bugle);
 
   /// Material theme derived from these tokens, so stock widgets (app bars,
   /// snack bars, dialogs) match the active look.
   ThemeData get materialTheme {
     if (isBugle) return _bugleMaterialTheme();
     final scheme = ColorScheme.fromSeed(
+      brightness: night ? Brightness.dark : Brightness.light,
       seedColor: accent,
       primary: accent,
       secondary: warm,
@@ -232,7 +261,9 @@ class AppTheme extends ThemeExtension<AppTheme> {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
-      textTheme: GoogleFonts.interTextTheme().apply(
+      textTheme: GoogleFonts.interTextTheme(
+        ThemeData(brightness: night ? Brightness.dark : Brightness.light).textTheme,
+      ).apply(
         bodyColor: ink,
         displayColor: ink,
       ),
@@ -255,7 +286,7 @@ class AppTheme extends ThemeExtension<AppTheme> {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: accent,
-          foregroundColor: Colors.white,
+          foregroundColor: onAccent,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           minimumSize: const Size(44, 44),
@@ -281,90 +312,93 @@ class AppTheme extends ThemeExtension<AppTheme> {
     );
   }
 
-  TextStyle sansLight() => GoogleFonts.inter(fontSize: 14, color: Colors.white);
+  TextStyle sansLight() =>
+      GoogleFonts.inter(fontSize: 14, color: night ? background : Colors.white);
 
   // The Bugle's Material theme, moved here from main.dart unchanged.
   ThemeData _bugleMaterialTheme() {
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
+        brightness: night ? Brightness.dark : Brightness.light,
         seedColor: AppColors.spideyRed,
-        primary: AppColors.spideyRed,
-        secondary: AppColors.spideyBlue,
-        surface: AppColors.newsprint,
-        onSurface: AppColors.ink,
+        primary: accent,
+        secondary: warm,
+        surface: background,
+        onSurface: ink,
       ),
+      scaffoldBackgroundColor: background,
       textTheme: TextTheme(
         displayLarge: GoogleFonts.bebasNeue(
           fontSize: 48,
           fontWeight: FontWeight.bold,
-          color: AppColors.ink,
+          color: ink,
           letterSpacing: 1.2,
         ),
         displayMedium: GoogleFonts.bebasNeue(
           fontSize: 36,
           fontWeight: FontWeight.bold,
-          color: AppColors.ink,
+          color: ink,
         ),
         titleLarge: GoogleFonts.bebasNeue(
           fontSize: 28,
           fontWeight: FontWeight.bold,
-          color: AppColors.ink,
+          color: ink,
           letterSpacing: 0.5,
         ),
         bodyLarge: GoogleFonts.playfairDisplay(
           fontSize: 18,
           height: 1.5,
-          color: Colors.black87,
+          color: inkSoft,
         ),
         bodyMedium: GoogleFonts.playfairDisplay(
           fontSize: 16,
           height: 1.4,
-          color: Colors.black87,
+          color: inkSoft,
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.spideyRed,
-        foregroundColor: AppColors.paper,
+        backgroundColor: accent,
+        foregroundColor: onAccent,
         centerTitle: true,
         elevation: 4,
-        shadowColor: Colors.black87,
+        shadowColor: inkSoft,
         titleTextStyle: GoogleFonts.bebasNeue(
           fontSize: 24,
           fontWeight: FontWeight.bold,
-          color: AppColors.paper,
+          color: onAccent,
           letterSpacing: 1.0,
         ),
-        iconTheme: const IconThemeData(color: AppColors.paper),
-        actionsIconTheme: const IconThemeData(color: AppColors.paper),
+        iconTheme: IconThemeData(color: onAccent),
+        actionsIconTheme: IconThemeData(color: onAccent),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.paper,
+        color: surface,
         elevation: 4,
-        shadowColor: AppColors.ink,
+        shadowColor: ink,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(4),
-          side: const BorderSide(color: AppColors.ink, width: 2),
+          side: BorderSide(color: ink, width: 2),
         ),
         clipBehavior: Clip.antiAlias,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.spideyRed,
-          foregroundColor: AppColors.paper,
+          backgroundColor: accent,
+          foregroundColor: onAccent,
           elevation: 6,
-          shadowColor: AppColors.ink,
+          shadowColor: ink,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: const BorderSide(color: AppColors.ink, width: 2),
+            side: BorderSide(color: ink, width: 2),
           ),
           textStyle: GoogleFonts.bebasNeue(fontSize: 18, letterSpacing: 1.5),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.paper,
+          foregroundColor: onAccent,
           textStyle: GoogleFonts.bebasNeue(fontSize: 18, letterSpacing: 1),
         ),
       ),
@@ -376,6 +410,8 @@ class AppTheme extends ThemeExtension<AppTheme> {
   AppTheme copyWith({Color? accent, Color? background}) {
     return AppTheme(
       id: id,
+      night: night,
+      onAccent: onAccent,
       background: background ?? this.background,
       surface: surface,
       ink: ink,

@@ -60,7 +60,7 @@ TextStyle _serif(BuildContext context, {double? size, FontStyle? style}) {
     fontSize: size ?? (wide ? 19 : 18),
     height: 1.8,
     fontStyle: style,
-    color: const Color(0xFF26272C),
+    color: context.t.night ? context.t.ink : const Color(0xFF26272C),
   );
 }
 
@@ -248,7 +248,7 @@ class _PolaroidRow extends StatelessWidget {
                               2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: t.night ? t.surface : Colors.white,
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: t.hairline),
                               boxShadow: t.cardShadow,
