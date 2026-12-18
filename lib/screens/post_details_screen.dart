@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../widgets/reaction_bar.dart';
 import '../widgets/skeleton.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -412,18 +410,6 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     }
   }
 
-  Future<void> _shareStory(Map<String, dynamic> post) async {
-    final title = post['title'] ?? '';
-    final text = kIsWeb
-        ? '$title\n${Uri.base.origin}${Uri.base.path}#/post/${widget.postId}'
-        : '$title — ${post['subtitle'] ?? ''}';
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(kIsWeb ? 'Story link copied.' : 'Story copied.')),
-    );
-  }
-
   Widget _buildArticleHeader(Map<String, dynamic> post) {
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final createdAt = post['created_at'] as String?;
@@ -480,25 +466,9 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     bottom: BorderSide(color: context.t.ink),
                   ),
                 ),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 2,
-                  children: [
-                    Text(
-                      [if (byline.isNotEmpty) byline, metadata].join('   |   '),
-                      style: context.t.caption.copyWith(letterSpacing: 1.2),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _shareStory(post),
-                      icon: const Icon(Icons.share, size: 16),
-                      style: TextButton.styleFrom(
-                        foregroundColor: context.t.link,
-                      ),
-                      label: const Text('Share'),
-                    ),
-                  ],
+                child: Text(
+                  [if (byline.isNotEmpty) byline, metadata].join('   |   '),
+                  style: context.t.caption.copyWith(letterSpacing: 1.2),
                 ),
               ),
             ],
