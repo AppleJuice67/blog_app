@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/now_note_card.dart';
+import '../widgets/skeleton.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -178,6 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         StampIn(child: _buildHero()),
+                        const NowNoteCard(),
                         FadeUp(
                           delay: const Duration(milliseconds: 260),
                           child: _buildFilters(postProvider),
@@ -254,6 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const NotebookHero(),
+                        const NowNoteCard(),
                         FadeUp(
                           delay: const Duration(milliseconds: 300),
                           child: NotebookFilters(
@@ -345,10 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final spinner = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 64),
-      child: Center(child: CircularProgressIndicator(color: t.accent)),
-    );
+    const spinner = FeedSkeleton();
 
     return switch (_feedStatus) {
       _FeedStatus.loading => spinner,
@@ -383,16 +384,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return switch (_feedStatus) {
-      _FeedStatus.loading => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 48),
-        child: Column(
-          children: [
-            CircularProgressIndicator(color: context.t.accent),
-            const SizedBox(height: 12),
-            Text('Waking up the Daily Bugle…', style: context.t.body),
-          ],
-        ),
-      ),
+      _FeedStatus.loading => const FeedSkeleton(),
       _FeedStatus.error => Padding(
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
@@ -413,12 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      _FeedStatus.ready when postProvider.isLoading => Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(
-          child: CircularProgressIndicator(color: context.t.accent),
-        ),
-      ),
+      _FeedStatus.ready when postProvider.isLoading => const FeedSkeleton(),
       _FeedStatus.ready when postProvider.hasActiveFilters => Padding(
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
@@ -536,7 +523,9 @@ class _HomeScreenState extends State<HomeScreen> {
           Positioned.fill(
             child: ClipRect(
               child: CustomPaint(
-                painter: WebPainter(color: context.t.ink.withValues(alpha: 0.07)),
+                painter: WebPainter(
+                  color: context.t.ink.withValues(alpha: 0.07),
+                ),
               ),
             ),
           ),

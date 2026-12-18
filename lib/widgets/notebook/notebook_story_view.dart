@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/read_time.dart';
 import '../../utils/server_time.dart';
+import '../reaction_bar.dart';
 import '../reading_overlay.dart';
 import 'notebook_article.dart';
 import 'notebook_home_parts.dart';
@@ -315,19 +316,28 @@ class _StoryEnd extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: () => _copy(context),
-            icon: const Icon(Icons.link, size: 18),
-            label: const Text('Copy link'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: t.ink,
-              side: BorderSide(color: t.hairline),
-              minimumSize: const Size(44, 44),
-              shape: const StadiumBorder(),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (post['id'] is int)
+              ReactionBar(
+                postId: post['id'] as int,
+                allowed: (post['allow_reactions'] as bool?) ?? true,
+              ),
+            OutlinedButton.icon(
+              onPressed: () => _copy(context),
+              icon: const Icon(Icons.link, size: 18),
+              label: const Text('Copy link'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: t.ink,
+                side: BorderSide(color: t.hairline),
+                minimumSize: const Size(44, 44),
+                shape: const StadiumBorder(),
+              ),
             ),
-          ),
+          ],
         ),
         if (n != null) ...[
           const SizedBox(height: 20),

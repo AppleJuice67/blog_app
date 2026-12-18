@@ -50,7 +50,7 @@ final GoRouter appRouter = GoRouter(
           key: state.pageKey,
           transitionDuration: reduce
               ? Duration.zero
-              : const Duration(milliseconds: 380),
+              : Duration(milliseconds: context.t.isBugle ? 560 : 380),
           reverseTransitionDuration: reduce
               ? Duration.zero
               : const Duration(milliseconds: 260),
@@ -69,6 +69,26 @@ final GoRouter appRouter = GoRouter(
               curve: Curves.easeOutCubic,
               reverseCurve: Curves.easeInCubic,
             );
+            if (context.t.isBugle) {
+              // A newspaper page turning: it swings in from its left edge.
+              return AnimatedBuilder(
+                animation: curved,
+                child: child,
+                builder: (context, page) {
+                  final v = curved.value;
+                  return Opacity(
+                    opacity: (v * 1.6).clamp(0.0, 1.0),
+                    child: Transform(
+                      alignment: Alignment.centerLeft,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, 0.0011)
+                        ..rotateY((1 - v) * -1.15),
+                      child: page,
+                    ),
+                  );
+                },
+              );
+            }
             return FadeTransition(
               opacity: curved,
               child: SlideTransition(
