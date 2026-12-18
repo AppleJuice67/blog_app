@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/read_time.dart';
 import '../../utils/server_time.dart';
 import '../owner_actions.dart';
+import '../full_image.dart';
 import 'motion.dart';
 
 /// Opens a story, handing the feed row to the details screen so it can paint
@@ -75,11 +76,7 @@ class NotebookCover extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               placeholder,
-              Image.network(
-                imageUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
+              FullImage(url: imageUrl!, background: Colors.transparent),
             ],
           )
         : placeholder;

@@ -105,27 +105,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Future<void> pickImages() async {
-    final room = kMaxPostImages - existingImages.length;
-    if (room <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Remove a photo first to add another.')),
-      );
-      return;
-    }
     final pickedImages = await picker.pickMultiImage(
       maxWidth: 1600,
       maxHeight: 1600,
       imageQuality: 80,
-      limit: room,
     );
     if (!mounted || pickedImages.isEmpty) return;
 
-    final images = pickedImages.take(room).toList();
-    if (pickedImages.length > room) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Only the first $room images were added.')),
-      );
-    }
+    final images = pickedImages;
 
     final imageBytes = await Future.wait(
       images.map((image) => image.readAsBytes()),
@@ -151,8 +138,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
 
     setState(() {
-      selectedImages = acceptedImages;
-      selectedImageBytes = acceptedImageBytes;
+      selectedImages = [...selectedImages, ...acceptedImages];
+      selectedImageBytes = [...selectedImageBytes, ...acceptedImageBytes];
     });
   }
 
@@ -607,7 +594,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         const BugleEyebrow('COVER IMAGE'),
         const SizedBox(height: 4),
         Text(
-          'Up to 3 images, resized automatically.',
+          'Add as many photos as you like, resized automatically.',
           style: context.t.caption,
         ),
         const SizedBox(height: 12),
@@ -924,15 +911,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             spacing: 8,
             children: [
               Text(
-                '$total of $kMaxPostImages photos. The first one is the cover.',
+                '$total ${total == 1 ? 'photo' : 'photos'}. The first one is the cover.',
                 style: t.caption,
               ),
-              if (total < kMaxPostImages)
-                BugleButton(
-                  label: 'Add photos',
-                  variant: BugleButtonVariant.text,
-                  onPressed: pickImages,
-                ),
+              BugleButton(
+                label: 'Add photos',
+                variant: BugleButtonVariant.text,
+                onPressed: pickImages,
+              ),
             ],
           ),
         ],

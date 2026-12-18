@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../utils/read_time.dart';
 import '../utils/server_time.dart';
 import 'bugle/bugle_eyebrow.dart';
+import 'full_image.dart';
 import 'notebook/motion.dart';
 import 'owner_actions.dart';
 import '../theme/app_theme.dart';
@@ -128,11 +129,10 @@ class PostCard extends StatelessWidget {
                 ),
                 child: AspectRatio(
                   aspectRatio: featured ? 2 : 16 / 9,
-                  child: Image.network(
-                    imageUrl!,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
+                  child: FullImage(
+                    url: imageUrl!,
+                    background: Colors.grey.shade200,
+                    onError: () => Container(
                       color: Colors.grey.shade200,
                       child: Icon(Icons.broken_image, color: context.t.ink),
                     ),
