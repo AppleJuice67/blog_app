@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -290,24 +288,12 @@ class _Byline extends StatelessWidget {
   }
 }
 
-/// After the last paragraph: copy the link, and a card for the next story.
+/// After the last paragraph: the heart, and a card for the next story.
 class _StoryEnd extends StatelessWidget {
   const _StoryEnd({required this.post, required this.next});
 
   final Map<String, dynamic> post;
   final Map<String, dynamic>? next;
-
-  Future<void> _copy(BuildContext context) async {
-    final title = post['title'] ?? '';
-    final text = kIsWeb
-        ? '$title\n${Uri.base.origin}${Uri.base.path}#/post/${post['id']}'
-        : '$title';
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Story link copied.')));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -316,29 +302,14 @@ class _StoryEnd extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (post['id'] is int)
-              ReactionBar(
-                postId: post['id'] as int,
-                allowed: (post['allow_reactions'] as bool?) ?? true,
-              ),
-            OutlinedButton.icon(
-              onPressed: () => _copy(context),
-              icon: const Icon(Icons.link, size: 18),
-              label: const Text('Copy link'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: t.ink,
-                side: BorderSide(color: t.hairline),
-                minimumSize: const Size(44, 44),
-                shape: const StadiumBorder(),
-              ),
+        if (post['id'] is int)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ReactionBar(
+              postId: post['id'] as int,
+              allowed: (post['allow_reactions'] as bool?) ?? true,
             ),
-          ],
-        ),
+          ),
         if (n != null) ...[
           const SizedBox(height: 20),
           Semantics(
