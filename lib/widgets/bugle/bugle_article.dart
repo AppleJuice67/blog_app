@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/story_blocks.dart';
 import '../full_image.dart';
+import '../reading_overlay.dart';
 import '../gallery/photo_viewer.dart';
 import 'bugle_eyebrow.dart';
 
@@ -14,15 +15,25 @@ class BugleArticle extends StatelessWidget {
   const BugleArticle({
     required this.content,
     required this.imageUrls,
+    this.outline,
     super.key,
   });
 
   final String content;
   final List<String> imageUrls;
+  final StoryOutline? outline;
 
   @override
   Widget build(BuildContext context) {
     final blocks = parseStoryBlocks(content);
+    final keys = Map<StoryBlock, GlobalKey>.identity();
+    var headings = 0;
+    for (final b in blocks) {
+      if (b.type == StoryBlockType.heading) {
+        final k = outline?.keyAt(headings++);
+        if (k != null) keys[b] = k;
+      }
+    }
     final twoColumns = MediaQuery.sizeOf(context).width >= 900;
     final hasSpread = imageUrls.length > 1;
     final slot = hasSpread
@@ -35,9 +46,19 @@ class BugleArticle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (imageUrls.isNotEmpty) _LeadPhoto(urls: imageUrls),
-        _Columns(blocks: before, twoColumns: twoColumns, leadIn: true),
+        _Columns(
+          blocks: before,
+          twoColumns: twoColumns,
+          leadIn: true,
+          keys: keys,
+        ),
         if (hasSpread) _Spread(urls: imageUrls),
-        _Columns(blocks: after, twoColumns: twoColumns, leadIn: false),
+        _Columns(
+          blocks: after,
+          twoColumns: twoColumns,
+          leadIn: false,
+          keys: keys,
+        ),
       ],
     );
   }
@@ -51,11 +72,13 @@ class _Columns extends StatelessWidget {
     required this.blocks,
     required this.twoColumns,
     required this.leadIn,
+    required this.keys,
   });
 
   final List<StoryBlock> blocks;
   final bool twoColumns;
   final bool leadIn;
+  final Map<StoryBlock, GlobalKey> keys;
 
   int _weight(StoryBlock b) => switch (b.type) {
     StoryBlockType.paragraph => b.text.length,
@@ -74,6 +97,7 @@ class _Columns extends StatelessWidget {
         for (var i = 0; i < items.length; i++)
           _BugleBlock(
             items[i],
+            key: keys[items[i]],
             justify: twoColumns,
             leadIn: leadIn && first && i == 0,
           ),
@@ -122,7 +146,12 @@ class _Columns extends StatelessWidget {
 }
 
 class _BugleBlock extends StatelessWidget {
-  const _BugleBlock(this.block, {required this.justify, required this.leadIn});
+  const _BugleBlock(
+    this.block, {
+    required this.justify,
+    required this.leadIn,
+    super.key,
+  });
 
   final StoryBlock block;
   final bool justify;

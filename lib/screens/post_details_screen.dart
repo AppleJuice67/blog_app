@@ -16,6 +16,7 @@ import '../widgets/bugle/bugle_footer.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_related_stories.dart';
 import '../widgets/bugle/bugle_article.dart';
+import '../widgets/reading_overlay.dart';
 import '../widgets/notebook/notebook_story_view.dart';
 import '../widgets/web_painter.dart';
 import 'create_post_screen.dart';
@@ -41,6 +42,17 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   List<String> imageUrls = [];
   List<Map<String, dynamic>> imageRows = [];
   final ScrollController scrollController = ScrollController();
+  StoryOutline? _outline;
+  String? _outlineFor;
+
+  StoryOutline _outlineOf(String content) {
+    if (_outline == null || _outlineFor != content) {
+      _outline = StoryOutline(content);
+      _outlineFor = content;
+    }
+    return _outline!;
+  }
+
   _LoadState _state = _LoadState.loading;
 
   @override
@@ -168,26 +180,33 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         .take(3)
         .toList();
 
+    final outline = _outlineOf((post['content'] as String?) ?? '');
+
     if (context.t.isNotebook) {
       final auth = context.watch<AuthProvider>();
       return Scaffold(
         backgroundColor: context.t.background,
-        body: RefreshIndicator(
-          onRefresh: _load,
-          child: SingleChildScrollView(
-            controller: scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: NotebookStoryView(
-              post: post,
-              imageUrls: imageUrls,
-              related: relatedPosts,
-              isLoggedIn: auth.isLoggedIn,
-              isOwner: auth.isOwner,
-              onBack: _goBack,
-              onEdit: () => _editStory(post),
-              onDelete: _deleteStory,
-              onWriteStory: () => context.push('/create-post'),
-              onLogout: auth.logout,
+        body: ReadingOverlay(
+          controller: scrollController,
+          outline: outline,
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: SingleChildScrollView(
+              controller: scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: NotebookStoryView(
+                post: post,
+                imageUrls: imageUrls,
+                related: relatedPosts,
+                outline: outline,
+                isLoggedIn: auth.isLoggedIn,
+                isOwner: auth.isOwner,
+                onBack: _goBack,
+                onEdit: () => _editStory(post),
+                onDelete: _deleteStory,
+                onWriteStory: () => context.push('/create-post'),
+                onLogout: auth.logout,
+              ),
             ),
           ),
         ),
@@ -197,39 +216,43 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     return Scaffold(
       backgroundColor: context.t.background,
       appBar: _buildTopBar(post),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await _load();
-        },
-        child: SingleChildScrollView(
-          controller: scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildArticleHeader(post),
-                    _buildArticle(post),
-                    if (relatedPosts.isNotEmpty) ...[
-                      const SizedBox(height: 32),
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 720),
-                          child: BugleRelatedStories(
-                            posts: relatedPosts,
-                            onTap: _openRelatedStory,
+      body: ReadingOverlay(
+        controller: scrollController,
+        outline: outline,
+        child: RefreshIndicator(
+          onRefresh: () async {
+            await _load();
+          },
+          child: SingleChildScrollView(
+            controller: scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildArticleHeader(post),
+                      _buildArticle(post),
+                      if (relatedPosts.isNotEmpty) ...[
+                        const SizedBox(height: 32),
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 720),
+                            child: BugleRelatedStories(
+                              posts: relatedPosts,
+                              onTap: _openRelatedStory,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
+                      const SizedBox(height: 32),
+                      const BugleFooter(),
+                      const SizedBox(height: 32),
                     ],
-                    const SizedBox(height: 32),
-                    const BugleFooter(),
-                    const SizedBox(height: 32),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -472,6 +495,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           child: BugleArticle(
             content: (post['content'] as String?) ?? '',
             imageUrls: imageUrls,
+            outline: _outline,
           ),
         ),
       ),

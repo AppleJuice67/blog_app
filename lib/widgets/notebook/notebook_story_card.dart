@@ -1,5 +1,3 @@
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -10,6 +8,20 @@ import '../../utils/server_time.dart';
 import '../owner_actions.dart';
 import '../full_image.dart';
 import 'motion.dart';
+
+/// Tells a card's contents whether the pointer is over the card.
+class CardHover extends InheritedWidget {
+  const CardHover({required this.hovering, required super.child, super.key});
+
+  final bool hovering;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CardHover>()?.hovering ??
+      false;
+
+  @override
+  bool updateShouldNotify(CardHover old) => old.hovering != hovering;
+}
 
 /// Opens a story, handing the feed row to the details screen so it can paint
 /// immediately while the full story loads.
@@ -81,9 +93,16 @@ class NotebookCover extends StatelessWidget {
           )
         : placeholder;
 
+    final zoom =
+        CardHover.of(context) && !MediaQuery.disableAnimationsOf(context);
     child = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: child,
+      child: AnimatedScale(
+        scale: zoom ? 1.06 : 1,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeOut,
+        child: child,
+      ),
     );
     if (aspectRatio != null) {
       return AspectRatio(aspectRatio: aspectRatio!, child: child);
@@ -113,22 +132,44 @@ class _CardShell extends StatefulWidget {
 
 class _CardShellState extends State<_CardShell> {
   bool _hover = false;
+  Offset _tilt = Offset.zero; // -0.5..0.5 across the card
+
+  void _track(PointerEvent e) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    setState(() {
+      _tilt = Offset(
+        (e.localPosition.dx / box.size.width - 0.5).clamp(-0.5, 0.5),
+        (e.localPosition.dy / box.size.height - 0.5).clamp(-0.5, 0.5),
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final lift = _hover && !reduce ? -4.0 : 0.0;
+    final tilt = _hover && !reduce ? _tilt : Offset.zero;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+      onHover: _track,
+      onExit: (_) => setState(() {
+        _hover = false;
+        _tilt = Offset.zero;
+      }),
       child: PressScale(
         scale: 0.985,
         child: AnimatedContainer(
           duration: reduce ? Duration.zero : const Duration(milliseconds: 200),
           curve: Curves.easeOut,
-          transform: Matrix4.translationValues(0, lerpDouble(0, lift, 1)!, 0),
+          transformAlignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.0008)
+            ..translateByDouble(0, lift, 0, 1)
+            ..rotateX(-tilt.dy * 0.12)
+            ..rotateY(tilt.dx * 0.12),
           decoration: BoxDecoration(
             color: t.surface,
             borderRadius: BorderRadius.circular(widget.radius),
@@ -142,7 +183,39 @@ class _CardShellState extends State<_CardShell> {
             child: Semantics(
               button: true,
               label: widget.semanticLabel,
-              child: InkWell(onTap: widget.onTap, child: widget.child),
+              child: InkWell(
+                onTap: widget.onTap,
+                child: CardHover(hovering: _hover, child: widget.child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Read →" that slides in while the pointer is over the card.
+class _ReadPrompt extends StatelessWidget {
+  const _ReadPrompt();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final on = CardHover.of(context);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return ExcludeSemantics(
+      child: AnimatedSlide(
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+        offset: on ? Offset.zero : const Offset(-0.3, 0),
+        child: AnimatedOpacity(
+          duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+          opacity: on ? 1 : 0,
+          child: Text(
+            'Read →',
+            style: t.caption.copyWith(
+              color: t.accent,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
@@ -242,7 +315,12 @@ class NotebookStoryCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 8),
-                Text(_meta(post), style: t.caption),
+                Row(
+                  children: [
+                    Expanded(child: Text(_meta(post), style: t.caption)),
+                    const _ReadPrompt(),
+                  ],
+                ),
                 _OwnerRow(post: post, onRefresh: onRefresh),
               ],
             ),

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/story_blocks.dart';
 import '../full_image.dart';
+import '../reading_overlay.dart';
 import '../gallery/photo_viewer.dart';
 import 'rl_mark.dart';
 
@@ -15,15 +16,18 @@ class NotebookArticle extends StatelessWidget {
   const NotebookArticle({
     required this.content,
     required this.imageUrls,
+    this.outline,
     super.key,
   });
 
   final String content;
   final List<String> imageUrls;
+  final StoryOutline? outline;
 
   @override
   Widget build(BuildContext context) {
     final blocks = parseStoryBlocks(content);
+    var headings = 0;
     final slot = photoSlot(blocks, imageUrls.length);
 
     Widget photos() => imageUrls.length == 1
@@ -34,7 +38,12 @@ class NotebookArticle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < blocks.length; i++) ...[
-          _Block(blocks[i]),
+          _Block(
+            blocks[i],
+            key: blocks[i].type == StoryBlockType.heading
+                ? outline?.keyAt(headings++)
+                : null,
+          ),
           if (imageUrls.isNotEmpty && i + 1 == slot) photos(),
         ],
         if (imageUrls.isNotEmpty && blocks.isEmpty) photos(),
@@ -56,7 +65,7 @@ TextStyle _serif(BuildContext context, {double? size, FontStyle? style}) {
 }
 
 class _Block extends StatelessWidget {
-  const _Block(this.block);
+  const _Block(this.block, {super.key});
 
   final StoryBlock block;
 
