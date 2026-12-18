@@ -196,7 +196,7 @@ class _Chip extends StatelessWidget {
                 style: t.caption.copyWith(
                   fontWeight: FontWeight.w500,
                   color: active
-                      ? Colors.white
+                      ? t.onAccent
                       : (t.isNotebook ? t.accent : t.ink),
                 ),
               ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme_selector.dart';
 import '../web_painter.dart';
+import '../night_toggle.dart';
 import 'bugle_logo.dart';
 import '../../theme/app_theme.dart';
 
@@ -36,7 +37,11 @@ class BugleNavBar extends StatelessWidget {
         children: [
           Positioned.fill(
             child: ClipRect(
-              child: CustomPaint(painter: WebPainter(color: Colors.black12)),
+              child: CustomPaint(
+                painter: WebPainter(
+                  color: context.t.ink.withValues(alpha: 0.07),
+                ),
+              ),
             ),
           ),
           Center(
@@ -54,11 +59,17 @@ class BugleNavBar extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const BugleLogo(size: 32),
-                          PopupMenuButton<_NavAction>(
-                            tooltip: 'Open navigation menu',
-                            icon: Icon(Icons.menu, color: context.t.ink),
-                            onSelected: _handleAction,
-                            itemBuilder: (context) => _menuItems(),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const NightToggle(),
+                              PopupMenuButton<_NavAction>(
+                                tooltip: 'Open navigation menu',
+                                icon: Icon(Icons.menu, color: context.t.ink),
+                                onSelected: _handleAction,
+                                itemBuilder: (context) => _menuItems(),
+                              ),
+                            ],
                           ),
                         ],
                       );
@@ -86,6 +97,8 @@ class BugleNavBar extends StatelessWidget {
                           ),
                         const SizedBox(width: 12),
                         const ThemeSelector(),
+                        const SizedBox(width: 10),
+                        const NightToggle(),
                       ],
                     );
                   },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../night_toggle.dart';
 import '../theme_selector.dart';
 import 'rl_mark.dart';
 
@@ -54,7 +55,10 @@ class NotebookNavBar extends StatelessWidget {
                   ],
                   const SizedBox(width: 28),
                   const ThemeSelector(),
-                ] else
+                  const SizedBox(width: 10),
+                  const NightToggle(),
+                ] else ...[
+                  const NightToggle(),
                   PopupMenuButton<VoidCallback>(
                     tooltip: 'Open menu',
                     icon: Icon(Icons.menu, color: t.ink, size: 24),
@@ -74,6 +78,7 @@ class NotebookNavBar extends StatelessWidget {
                       const ThemeMenuEntry<VoidCallback>(),
                     ],
                   ),
+                ],
               ],
             ),
           ),

@@ -16,6 +16,7 @@ import '../widgets/bugle/bugle_footer.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_related_stories.dart';
 import '../widgets/bugle/bugle_article.dart';
+import '../widgets/night_toggle.dart';
 import '../widgets/reading_overlay.dart';
 import '../widgets/notebook/notebook_story_view.dart';
 import '../widgets/web_painter.dart';
@@ -276,7 +277,11 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           children: [
             Positioned.fill(
               child: ClipRect(
-                child: CustomPaint(painter: WebPainter(color: Colors.black12)),
+                child: CustomPaint(
+                  painter: WebPainter(
+                    color: context.t.ink.withValues(alpha: 0.07),
+                  ),
+                ),
               ),
             ),
             SafeArea(
@@ -308,6 +313,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                             onPressed: _deleteStory,
                           ),
                         ],
+                        const NightToggle(),
+                        const SizedBox(width: 8),
                         InkWell(
                           onTap: () => context.go('/'),
                           child: const BugleLogo(size: 28),

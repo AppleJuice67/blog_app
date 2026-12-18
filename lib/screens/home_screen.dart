@@ -325,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: 'Write a story',
               onPressed: onWriteStory,
               backgroundColor: t.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: t.onAccent,
               elevation: 2,
               shape: const CircleBorder(),
               child: const Icon(Icons.add),
@@ -535,7 +535,9 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Positioned.fill(
             child: ClipRect(
-              child: CustomPaint(painter: WebPainter(color: Colors.black12)),
+              child: CustomPaint(
+                painter: WebPainter(color: context.t.ink.withValues(alpha: 0.07)),
+              ),
             ),
           ),
           Padding(

@@ -49,10 +49,9 @@ class MyApp extends StatelessWidget {
         child: child ?? const SizedBox.shrink(),
       ),
       // Skip the theme cross-fade when the system asks for less motion.
-      themeAnimationDuration:
-          PlatformDispatcher.instance.accessibilityFeatures.disableAnimations
-          ? Duration.zero
-          : kThemeAnimationDuration,
+      // Theme changes are covered by their own transitions, so the Material
+      // cross-fade would only show through them.
+      themeAnimationDuration: Duration.zero,
       title: theme.isNotebook ? 'RL Notes' : 'The Daily Bugle',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const MaterialScrollBehavior().copyWith(

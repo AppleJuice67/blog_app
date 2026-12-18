@@ -1,8 +1,8 @@
 import 'dart:math' as math;
-
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-
+import 'package:flutter/rendering.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_theme.dart';
@@ -16,6 +16,9 @@ const kFrontPageAsset = 'assets/images/bugle_front_page.webp';
 ///    into the new theme;
 ///  - to RL Notes: a paper veil fades in, notebook rules draw across it, the
 ///    theme switches behind it, and the veil lifts away.
+///  - night mode on or off: a snapshot of the old look is peeled away, as a
+///    circle growing from the toggle (RL Notes) or a sheet rolling off the
+///    press (Bugle), revealing the new look underneath.
 /// With "reduce motion" on, the theme just changes.
 ///
 /// Sits above the whole app (see `MaterialApp.router(builder:)`).
@@ -37,7 +40,7 @@ class ThemeTransitionHost extends StatefulWidget {
   State<ThemeTransitionHost> createState() => _ThemeTransitionHostState();
 }
 
-enum _Kind { none, newspaper, brand }
+enum _Kind { none, newspaper, brand, night }
 
 class _ThemeTransitionHostState extends State<ThemeTransitionHost>
     with SingleTickerProviderStateMixin {
@@ -47,6 +50,12 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   _Kind _kind = _Kind.none;
   bool _applied = false;
   VoidCallback? _apply;
+
+  // Night-mode reveal: a picture of the page as it was, and where it starts.
+  ui.Image? _snapshot;
+  Offset? _nightOrigin;
+  bool _nightPress = false;
+  Color _nightEdge = Colors.black;
 
   // Newspaper timeline, as fractions of the whole animation.
   static const _spinEnd = 0.66;
@@ -60,6 +69,7 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   void initState() {
     super.initState();
     widget.controller.transitionHook = _run;
+    widget.controller.nightHook = _runNight;
     _anim.addListener(_onTick);
   }
 
@@ -68,13 +78,17 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       old.controller.transitionHook = null;
+      old.controller.nightHook = null;
       widget.controller.transitionHook = _run;
+      widget.controller.nightHook = _runNight;
     }
   }
 
   @override
   void dispose() {
     widget.controller.transitionHook = null;
+    widget.controller.nightHook = null;
+    _snapshot?.dispose();
     _anim.dispose();
     super.dispose();
   }
@@ -114,6 +128,49 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
     setState(() => _kind = _Kind.none);
   }
 
+  Future<void> _runNight(bool night, Offset? origin, VoidCallback apply) async {
+    if (_kind != _Kind.none) return; // one at a time
+    if (MediaQuery.of(context).disableAnimations) {
+      apply();
+      return;
+    }
+    final boundary = _boundary.currentContext?.findRenderObject();
+    final ratio = View.of(context).devicePixelRatio;
+    final press = widget.controller.id == AppThemeId.bugle;
+    final edge = widget.controller.theme.accent;
+    ui.Image? shot;
+    try {
+      if (boundary is RenderRepaintBoundary) {
+        shot = await boundary
+            .toImage(pixelRatio: ratio)
+            .timeout(const Duration(seconds: 2));
+      }
+    } catch (error) {
+      debugPrint('Could not capture the page for the transition: $error');
+    }
+    if (!mounted) {
+      shot?.dispose();
+      return;
+    }
+    if (shot == null) {
+      apply();
+      return;
+    }
+    _snapshot = shot;
+    _nightOrigin = origin;
+    _nightPress = press;
+    _nightEdge = edge;
+    setState(() => _kind = _Kind.night);
+    apply(); // the new look is underneath from the first frame
+    final ms = press ? 1100 : 1000;
+    _anim.duration = Duration(milliseconds: (ms * widget.speed).round());
+    await _anim.forward(from: 0);
+    if (!mounted) return;
+    setState(() => _kind = _Kind.none);
+    _snapshot?.dispose();
+    _snapshot = null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -125,9 +182,20 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
             child: AbsorbPointer(
               child: AnimatedBuilder(
                 animation: _anim,
-                builder: (context, _) => _kind == _Kind.newspaper
-                    ? _Newspaper(t: _anim.value)
-                    : _BrandVeil(t: _anim.value),
+                builder: (context, _) => switch (_kind) {
+                  _Kind.newspaper => _Newspaper(t: _anim.value),
+                  _Kind.night => _NightReveal(
+                    t: _anim.value,
+                    snapshot: _snapshot,
+                    origin: _nightOrigin,
+                    press: _nightPress,
+                    edge: _nightEdge,
+                  ),
+                  _ => _BrandVeil(
+                    t: _anim.value,
+                    night: widget.controller.night,
+                  ),
+                },
               ),
             ),
           ),
@@ -146,8 +214,10 @@ const _noteLines = [
 ];
 
 class _BrandVeil extends StatelessWidget {
-  const _BrandVeil({required this.t}) : super(key: const Key('ruled-veil'));
+  const _BrandVeil({required this.t, this.night = false})
+    : super(key: const Key('ruled-veil'));
   final double t;
+  final bool night;
 
   // The whole animation lasts this many seconds at normal speed.
   static const _total = 5.2;
@@ -155,7 +225,7 @@ class _BrandVeil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nb = AppTheme.notebook;
+    final nb = AppTheme.of(AppThemeId.notebook, night: night);
     final sec = t * _total;
 
     double veil = 1;
@@ -375,4 +445,99 @@ class _Newspaper extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Draws the page as it was before the switch, minus a growing hole (circle
+/// from the toggle) or a sheet rolling away from the left (press), so the new
+/// look shows through.
+class _NightReveal extends StatelessWidget {
+  const _NightReveal({
+    required this.t,
+    required this.snapshot,
+    required this.origin,
+    required this.press,
+    required this.edge,
+  }) : super(key: const Key('night-reveal'));
+
+  final double t;
+  final ui.Image? snapshot;
+  final Offset? origin;
+  final bool press;
+  final Color edge;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _NightPainter(t, snapshot, origin, press, edge),
+      size: Size.infinite,
+    );
+  }
+}
+
+class _NightPainter extends CustomPainter {
+  _NightPainter(this.t, this.image, this.origin, this.press, this.edge);
+
+  final double t;
+  final ui.Image? image;
+  final Offset? origin;
+  final bool press;
+  final Color edge;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final img = image;
+    if (img == null) return;
+    final full = Offset.zero & size;
+    final p = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
+    final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+
+    canvas.save();
+    if (press) {
+      final x = size.width * p;
+      canvas.clipRect(Rect.fromLTRB(x, 0, size.width, size.height));
+      canvas.drawImageRect(img, src, full, Paint());
+      canvas.restore();
+      // A bar at the roller's edge, with a soft shadow on the old sheet.
+      final bar = Rect.fromLTWH(x - 5, 0, 10, size.height);
+      if (p > 0 && p < 1) {
+        canvas.drawRect(
+          Rect.fromLTWH(x + 5, 0, 14, size.height),
+          Paint()..color = const Color(0x33000000),
+        );
+        canvas.drawRect(bar, Paint()..color = edge);
+      }
+      return;
+    }
+
+    final c = origin ?? full.center;
+    final far = [
+      (c - full.topLeft).distance,
+      (c - full.topRight).distance,
+      (c - full.bottomLeft).distance,
+      (c - full.bottomRight).distance,
+    ].reduce(math.max);
+    final radius = far * p;
+    final hole = Path.combine(
+      PathOperation.difference,
+      Path()..addRect(full),
+      Path()..addOval(Rect.fromCircle(center: c, radius: radius)),
+    );
+    canvas.clipPath(hole);
+    canvas.drawImageRect(img, src, full, Paint());
+    canvas.restore();
+    if (p > 0 && p < 1) {
+      canvas.drawCircle(
+        c,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = edge.withValues(alpha: 0.55 * (1 - p)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NightPainter old) =>
+      old.t != t || old.image != image || old.origin != origin;
 }

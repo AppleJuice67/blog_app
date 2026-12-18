@@ -263,7 +263,7 @@ class _LeadPhoto extends StatelessWidget {
                   child: ExcludeSemantics(
                     child: FullImage(
                       url: urls.first,
-                      background: Colors.grey.shade200,
+                      background: t.night ? t.surface : Colors.grey.shade200,
                       onError: () => Center(
                         child: Icon(Icons.broken_image_outlined, color: t.ink),
                       ),
@@ -382,7 +382,7 @@ class _Figure extends StatelessWidget {
                       children: [
                         FullImage(
                           url: urls[index],
-                          background: Colors.grey.shade200,
+                          background: t.night ? t.surface : Colors.grey.shade200,
                         ),
                         if (more > 0)
                           ColoredBox(

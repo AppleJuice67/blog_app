@@ -34,7 +34,7 @@ class RlMark extends StatelessWidget {
                   height: 1,
                   fontStyle: FontStyle.italic,
                   letterSpacing: -0.3 * u,
-                  color: Colors.white,
+                  color: t.background,
                 ),
               ),
               Padding(

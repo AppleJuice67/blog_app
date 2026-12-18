@@ -492,7 +492,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           children: [
             Positioned.fill(
               child: ClipRect(
-                child: CustomPaint(painter: WebPainter(color: Colors.black12)),
+                child: CustomPaint(
+                  painter: WebPainter(
+                    color: context.t.ink.withValues(alpha: 0.07),
+                  ),
+                ),
               ),
             ),
             Center(

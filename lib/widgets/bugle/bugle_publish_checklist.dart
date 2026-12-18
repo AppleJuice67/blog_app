@@ -73,7 +73,7 @@ class _ChecklistRow extends StatelessWidget {
               border: Border.all(color: isDone ? t.success : t.fieldBorder, width: 2),
             ),
             child: isDone
-                ? const Icon(Icons.check, size: 13, color: Colors.white)
+                ? Icon(Icons.check, size: 13, color: t.onAccent)
                 : null,
           )
         : Icon(
