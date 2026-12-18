@@ -1,0 +1,387 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../theme/app_theme.dart';
+import '../../utils/story_blocks.dart';
+import '../full_image.dart';
+import '../gallery/photo_viewer.dart';
+import 'bugle_eyebrow.dart';
+
+/// The Bugle reading layout: a newspaper article. Text runs in two columns on
+/// wide screens, a lead photo sits under the byline, and extra photos form a
+/// numbered "photo spread" between the columns.
+class BugleArticle extends StatelessWidget {
+  const BugleArticle({
+    required this.content,
+    required this.imageUrls,
+    super.key,
+  });
+
+  final String content;
+  final List<String> imageUrls;
+
+  @override
+  Widget build(BuildContext context) {
+    final blocks = parseStoryBlocks(content);
+    final twoColumns = MediaQuery.sizeOf(context).width >= 900;
+    final hasSpread = imageUrls.length > 1;
+    final slot = hasSpread
+        ? photoSlot(blocks, imageUrls.length)
+        : blocks.length;
+    final before = blocks.take(slot).toList();
+    final after = blocks.skip(slot).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (imageUrls.isNotEmpty) _LeadPhoto(urls: imageUrls),
+        _Columns(blocks: before, twoColumns: twoColumns, leadIn: true),
+        if (hasSpread) _Spread(urls: imageUrls),
+        _Columns(blocks: after, twoColumns: twoColumns, leadIn: false),
+      ],
+    );
+  }
+}
+
+TextStyle _body(BuildContext context) =>
+    GoogleFonts.sourceSerif4(fontSize: 17, height: 1.65, color: context.t.ink);
+
+class _Columns extends StatelessWidget {
+  const _Columns({
+    required this.blocks,
+    required this.twoColumns,
+    required this.leadIn,
+  });
+
+  final List<StoryBlock> blocks;
+  final bool twoColumns;
+  final bool leadIn;
+
+  int _weight(StoryBlock b) => switch (b.type) {
+    StoryBlockType.paragraph => b.text.length,
+    StoryBlockType.heading => 120,
+    StoryBlockType.quote => b.text.length * 2 + 80,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    if (blocks.isEmpty) return const SizedBox.shrink();
+    final t = context.t;
+
+    Widget column(List<StoryBlock> items, {required bool first}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < items.length; i++)
+          _BugleBlock(
+            items[i],
+            justify: twoColumns,
+            leadIn: leadIn && first && i == 0,
+          ),
+      ],
+    );
+
+    if (!twoColumns || blocks.length < 2) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: column(blocks, first: true),
+      );
+    }
+
+    // Balance the two columns by how much text each holds.
+    final total = blocks.fold<int>(0, (s, b) => s + _weight(b));
+    var running = 0;
+    var split = 1;
+    var best = total;
+    for (var i = 0; i < blocks.length - 1; i++) {
+      running += _weight(blocks[i]);
+      final diff = (total - 2 * running).abs();
+      if (diff < best) {
+        best = diff;
+        split = i + 1;
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: column(blocks.sublist(0, split), first: true)),
+            Container(
+              width: 1,
+              margin: const EdgeInsets.symmetric(horizontal: 14),
+              color: t.ink,
+            ),
+            Expanded(child: column(blocks.sublist(split), first: false)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BugleBlock extends StatelessWidget {
+  const _BugleBlock(this.block, {required this.justify, required this.leadIn});
+
+  final StoryBlock block;
+  final bool justify;
+  final bool leadIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    switch (block.type) {
+      case StoryBlockType.heading:
+        return Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 8),
+          child: Semantics(
+            header: true,
+            child: SelectableText(
+              block.text.toUpperCase(),
+              style: t.display.copyWith(
+                fontSize: 26,
+                height: 1.05,
+                color: t.accent,
+              ),
+            ),
+          ),
+        );
+      case StoryBlockType.quote:
+        return Container(
+          margin: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            border: Border.symmetric(
+              horizontal: BorderSide(color: t.ink, width: 2),
+            ),
+          ),
+          child: SelectableText(
+            block.text.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: t.display.copyWith(
+              fontSize: 30,
+              height: 1.05,
+              color: t.accent,
+            ),
+          ),
+        );
+      case StoryBlockType.paragraph:
+        final style = _body(context);
+        final align = justify ? TextAlign.justify : TextAlign.start;
+        Widget text;
+        if (leadIn) {
+          // First few words in the headline face, like a newspaper lead-in.
+          final words = block.text.split(' ');
+          final n = words.length < 5 ? words.length : 3;
+          final head = words.take(n).join(' ');
+          final rest = words.length > n ? ' ${words.skip(n).join(' ')}' : '';
+          text = SelectableText.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: head.toUpperCase(),
+                  style: t.display.copyWith(
+                    fontSize: 22,
+                    color: t.accent,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                TextSpan(text: rest),
+              ],
+            ),
+            style: style,
+            textAlign: align,
+          );
+        } else {
+          text = SelectableText(block.text, style: style, textAlign: align);
+        }
+        return Padding(padding: const EdgeInsets.only(bottom: 14), child: text);
+    }
+  }
+}
+
+class _LeadPhoto extends StatelessWidget {
+  const _LeadPhoto({required this.urls});
+
+  final List<String> urls;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18, right: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            label: 'Open photo 1 of ${urls.length}',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () =>
+                    showPhotoViewer(context, urls: urls, initialIndex: 0),
+                child: Container(
+                  height: wide ? 460 : 300,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: t.ink, width: 2),
+                    boxShadow: [
+                      BoxShadow(color: t.ink, offset: const Offset(4, 4)),
+                    ],
+                  ),
+                  child: ExcludeSemantics(
+                    child: FullImage(
+                      url: urls.first,
+                      background: Colors.grey.shade200,
+                      onError: () => Center(
+                        child: Icon(Icons.broken_image_outlined, color: t.ink),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.only(top: 5),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.ink)),
+            ),
+            child: Text(
+              'PHOTO 1. TAP TO ENLARGE.',
+              style: t.caption.copyWith(letterSpacing: 1.2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Photos after the first: numbered figures with hard shadows, up to three,
+/// with a "+N" on the last when there are more.
+class _Spread extends StatelessWidget {
+  const _Spread({required this.urls});
+
+  final List<String> urls;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final extraUrls = urls.length - 1;
+    final shown = extraUrls > 3 ? 3 : extraUrls;
+    final more = extraUrls - shown;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        border: Border.symmetric(
+          horizontal: BorderSide(color: t.ink, width: 4),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const BugleEyebrow('THE PHOTO SPREAD'),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.only(right: 4, bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < shown; i++) ...[
+                  if (i > 0) SizedBox(width: narrow ? 8 : 16),
+                  Expanded(
+                    child: _Figure(
+                      urls: urls,
+                      index: i + 1,
+                      more: i == shown - 1 ? more : 0,
+                    ),
+                  ),
+                ],
+                // A lone extra photo would stretch too wide; keep it modest.
+                if (shown == 1) const Spacer(flex: 2),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Figure extends StatelessWidget {
+  const _Figure({required this.urls, required this.index, required this.more});
+
+  final List<String> urls;
+  final int index;
+  final int more;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Semantics(
+      button: true,
+      label: more > 0
+          ? 'Open photo viewer, $more more photos'
+          : 'Open photo ${index + 1} of ${urls.length}',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () =>
+              showPhotoViewer(context, urls: urls, initialIndex: index),
+          child: ExcludeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: t.ink, width: 2),
+                    boxShadow: [
+                      BoxShadow(color: t.ink, offset: const Offset(3, 3)),
+                    ],
+                  ),
+                  child: AspectRatio(
+                    aspectRatio: 4 / 3,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        FullImage(
+                          url: urls[index],
+                          background: Colors.grey.shade200,
+                        ),
+                        if (more > 0)
+                          ColoredBox(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            child: Center(
+                              child: Text(
+                                '+$more',
+                                style: t.display.copyWith(
+                                  fontSize: 34,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'FIG. ${index + 1}',
+                  style: t.caption.copyWith(letterSpacing: 1.2),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
