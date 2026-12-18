@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/categories.dart';
 import '../widgets/reaction_bar.dart';
 import '../widgets/skeleton.dart';
 import 'package:go_router/go_router.dart';
@@ -418,7 +419,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         : DateFormat('MMMM dd, yyyy').format(parseServerTime(createdAt));
     final content = (post['content'] as String?) ?? '';
     final username = post['username'] as String?;
-    final category = (post['category'] as String?)?.trim();
+    final category = displayCategories(post['category'] as String?);
     final metadata = [
       ?date,
       '${readMinutes(content)} min read',
