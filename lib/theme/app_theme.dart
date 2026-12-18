@@ -500,10 +500,6 @@ class AppCopy {
   final String backLink;
   final String selectorLabel;
 
-  /// "Photo 1 of 3" caption for the gallery; capitalisation follows the theme.
-  static String photoCaptionBugle(int n, int total) => 'PHOTO $n OF $total';
-  static String photoCaptionNotebook(int n, int total) => 'Photo $n of $total';
-
   static const AppCopy bugle = AppCopy(
     brand: 'Daily Bugle.',
     navFeed: 'Latest stories',

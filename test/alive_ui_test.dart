@@ -55,6 +55,31 @@ void main() {
     expect(texts.where((s) => s == 'Hello world').length, 2);
   });
 
+  testWidgets('once-per-session text types the first time only', (t) async {
+    TypedText.resetPlayed();
+    Widget hero() => _host(
+      const TypedText(
+        segments: [TypedSegment('Hello world')],
+        style: TextStyle(fontSize: 20),
+        onceKey: 'k',
+      ),
+    );
+    List<String> shown() => t
+        .widgetList<RichText>(find.byType(RichText))
+        .map((r) => r.text.toPlainText())
+        .toList();
+
+    await t.pumpWidget(hero());
+    expect(shown().where((s) => s == 'Hello world').length, 1,
+        reason: 'first visit starts empty (only the hidden full copy)');
+    await t.pump(const Duration(seconds: 4));
+
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(hero());
+    expect(shown().where((s) => s == 'Hello world').length, 2,
+        reason: 'second visit shows it complete at once');
+  });
+
   test('outline lists only sub-headings', () {
     final o = StoryOutline('Intro\n\n## One\nText\n\n> quote\n\n## Two\nMore');
     expect(o.titles, ['One', 'Two']);

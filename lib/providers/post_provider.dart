@@ -30,6 +30,7 @@ class PostProvider extends ChangeNotifier {
   bool hasMore = false;
   bool isLoading = false;
   Object? lastError;
+  int _fetchSeq = 0;
 
   String searchQuery = '';
   String? categoryFilter;
@@ -87,6 +88,9 @@ class PostProvider extends ChangeNotifier {
   /// Loads the current page of stories. Throws on failure so callers can show
   /// an error state; the provider also records it in [lastError].
   Future<void> fetchPosts() async {
+    // Typing in the search box or tapping filters quickly starts several
+    // loads; only the newest one may update the page.
+    final seq = ++_fetchSeq;
     isLoading = true;
     lastError = null;
     notifyListeners();
@@ -108,13 +112,17 @@ class PostProvider extends ChangeNotifier {
 
       await _decorate(page);
       await _placePinned(page);
+      if (seq != _fetchSeq) return; // a newer load took over
       posts = page;
     } catch (e) {
+      if (seq != _fetchSeq) return;
       lastError = e;
       rethrow;
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (seq == _fetchSeq) {
+        isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -322,7 +330,7 @@ class PostProvider extends ChangeNotifier {
           'content': content.trim(),
           'category': category,
           'allow_reactions': allowReactions,
-          if (isPinned != null) 'is_pinned': isPinned,
+          'is_pinned': ?isPinned,
         })
         .eq('id', id);
 
