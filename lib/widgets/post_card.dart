@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../utils/read_time.dart';
 import '../utils/server_time.dart';
 import 'bugle/bugle_eyebrow.dart';
+import 'notebook/motion.dart';
 import 'owner_actions.dart';
 import '../theme/app_theme.dart';
 
@@ -51,7 +52,15 @@ class PostCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HardShadowPress(
+    baseShadow: 3,
+    builder: (context, shadow, shift) => Transform.translate(
+      offset: Offset(shift, shift),
+      child: _card(context, shadow),
+    ),
+  );
+
+  Widget _card(BuildContext context, double shadow) {
     final date = createdAt != null
         ? DateFormat('MMM dd, yyyy').format(parseServerTime(createdAt!))
         : 'LATEST';
@@ -84,7 +93,7 @@ class PostCard extends StatelessWidget {
         color: context.t.surface,
         border: Border.all(color: context.t.ink, width: 2),
         boxShadow: [
-          BoxShadow(color: context.t.ink, offset: Offset(3, 3)),
+          BoxShadow(color: context.t.ink, offset: Offset(shadow, shadow)),
         ],
       ),
       child: InkWell(
@@ -125,10 +134,7 @@ class PostCard extends StatelessWidget {
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
                       color: Colors.grey.shade200,
-                      child: Icon(
-                        Icons.broken_image,
-                        color: context.t.ink,
-                      ),
+                      child: Icon(Icons.broken_image, color: context.t.ink),
                     ),
                   ),
                 ),

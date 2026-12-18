@@ -103,3 +103,112 @@ class _PressScaleState extends State<PressScale> {
     );
   }
 }
+
+/// Slams its child in like a headline hitting the page: it starts a touch too
+/// large and a touch transparent, then settles with a small overshoot.
+class StampIn extends StatefulWidget {
+  const StampIn({required this.child, this.delay = Duration.zero, super.key});
+
+  final Widget child;
+  final Duration delay;
+
+  @override
+  State<StampIn> createState() => _StampInState();
+}
+
+class _StampInState extends State<StampIn> with SingleTickerProviderStateMixin {
+  static const _run = Duration(milliseconds: 520);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: widget.delay + _run,
+  );
+  late final double _from =
+      widget.delay.inMilliseconds / (widget.delay + _run).inMilliseconds;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.value = 1;
+    } else {
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = CurvedAnimation(
+      parent: _c,
+      curve: Interval(_from, 1, curve: Curves.easeOutBack),
+    );
+    final fade = CurvedAnimation(
+      parent: _c,
+      curve: Interval(_from, 1, curve: Curves.easeOut),
+    );
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) => Opacity(
+        opacity: fade.value.clamp(0.0, 1.0),
+        child: Transform.scale(scale: 1.06 - 0.06 * scale.value, child: child),
+      ),
+    );
+  }
+}
+
+/// Hard-shadow "printed" press effect: on hover the card lifts up and left and
+/// its shadow grows; while pressed it sinks into the page and the shadow nearly
+/// disappears. [builder] gets the shadow offset and the card's shift.
+class HardShadowPress extends StatefulWidget {
+  const HardShadowPress({
+    required this.builder,
+    this.baseShadow = 3,
+    super.key,
+  });
+
+  final Widget Function(BuildContext context, double shadow, double shift)
+  builder;
+  final double baseShadow;
+
+  @override
+  State<HardShadowPress> createState() => _HardShadowPressState();
+}
+
+class _HardShadowPressState extends State<HardShadowPress> {
+  bool _hover = false;
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final base = widget.baseShadow;
+    final active = !reduce;
+    final shadow = active && _down ? 1.0 : (active && _hover ? base + 3 : base);
+    final shift = active && _down ? base - 1 : (active && _hover ? -2.0 : 0.0);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Listener(
+        onPointerDown: (_) => setState(() => _down = true),
+        onPointerUp: (_) => setState(() => _down = false),
+        onPointerCancel: (_) => setState(() => _down = false),
+        child: TweenAnimationBuilder<Offset>(
+          tween: Tween(end: Offset(shadow, shift)),
+          duration: reduce ? Duration.zero : const Duration(milliseconds: 130),
+          curve: Curves.easeOut,
+          builder: (context, v, _) => widget.builder(context, v.dx, v.dy),
+        ),
+      ),
+    );
+  }
+}
