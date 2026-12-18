@@ -15,8 +15,7 @@ import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_footer.dart';
 import '../widgets/bugle/bugle_logo.dart';
 import '../widgets/bugle/bugle_related_stories.dart';
-import '../widgets/bugle/bugle_web_divider.dart';
-import '../widgets/gallery/post_gallery.dart';
+import '../widgets/bugle/bugle_article.dart';
 import '../widgets/notebook/notebook_story_view.dart';
 import '../widgets/web_painter.dart';
 import 'create_post_screen.dart';
@@ -214,8 +213,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _buildArticleHeader(post),
-                    if (imageUrls.isNotEmpty) _buildGallery(),
-                    _buildArticleBody(post),
+                    _buildArticle(post),
                     if (relatedPosts.isNotEmpty) ...[
                       const SizedBox(height: 32),
                       Center(
@@ -283,10 +281,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                           ),
                           IconButton(
                             tooltip: 'Delete story',
-                            icon: Icon(
-                              Icons.delete,
-                              color: context.t.accent,
-                            ),
+                            icon: Icon(Icons.delete, color: context.t.accent),
                             onPressed: _deleteStory,
                           ),
                         ],
@@ -385,6 +380,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }
 
   Widget _buildArticleHeader(Map<String, dynamic> post) {
+    final wide = MediaQuery.sizeOf(context).width >= 700;
     final createdAt = post['created_at'] as String?;
     final date = createdAt == null
         ? null
@@ -393,15 +389,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final username = post['username'] as String?;
     final category = (post['category'] as String?)?.trim();
     final metadata = [
-      ?username == null ? null : 'By $username',
       ?date,
       '${readMinutes(content)} min read',
-    ].join('  ·  ');
-    final titleSize = MediaQuery.sizeOf(context).width < 600 ? 34.0 : 48.0;
+    ].join('  ·  ').toUpperCase();
+    final byline = username == null ? '' : 'BY ${username.toUpperCase()}';
+    final titleSize = MediaQuery.sizeOf(context).width < 600 ? 40.0 : 64.0;
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
+        constraints: const BoxConstraints(maxWidth: 960),
         child: Padding(
           padding: const EdgeInsets.only(top: 32, bottom: 20),
           child: Column(
@@ -415,32 +411,51 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                 (post['title'] as String?) ?? '',
                 style: context.t.display.copyWith(
                   fontSize: titleSize,
-                  height: 1.05,
+                  height: 0.98,
                 ),
               ),
               if (((post['subtitle'] as String?) ?? '').isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text(post['subtitle'], style: context.t.bodyLarge),
-              ],
-              const SizedBox(height: 16),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text(metadata, style: context.t.caption),
-                  TextButton.icon(
-                    onPressed: () => _shareStory(post),
-                    icon: const Icon(Icons.share, size: 16),
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.t.link,
-                    ),
-                    label: const Text('Share'),
+                const SizedBox(height: 12),
+                Text(
+                  post['subtitle'],
+                  style: context.t.bodyLarge.copyWith(
+                    fontStyle: FontStyle.italic,
+                    fontSize: wide ? 22 : 19,
+                    height: 1.4,
                   ),
-                ],
+                ),
+              ],
+              const SizedBox(height: 18),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: context.t.ink, width: 4),
+                    bottom: BorderSide(color: context.t.ink),
+                  ),
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 2,
+                  children: [
+                    Text(
+                      [if (byline.isNotEmpty) byline, metadata].join('   |   '),
+                      style: context.t.caption.copyWith(letterSpacing: 1.2),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _shareStory(post),
+                      icon: const Icon(Icons.share, size: 16),
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.t.link,
+                      ),
+                      label: const Text('Share'),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
-              const BugleWebDivider(),
             ],
           ),
         ),
@@ -448,25 +463,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     );
   }
 
-  Widget _buildGallery() => PostGallery(urls: imageUrls);
-
-  Widget _buildArticleBody(Map<String, dynamic> post) {
+  Widget _buildArticle(Map<String, dynamic> post) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
+        constraints: const BoxConstraints(maxWidth: 960),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: SizedBox(
-            width: double.infinity,
-            child: SelectableText(
-              (post['content'] as String?) ?? '',
-              textAlign: TextAlign.start,
-              style: context.t.bodyLarge.copyWith(
-                fontSize: 18,
-                height: 1.7,
-                color: context.t.ink,
-              ),
-            ),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: BugleArticle(
+            content: (post['content'] as String?) ?? '',
+            imageUrls: imageUrls,
           ),
         ),
       ),

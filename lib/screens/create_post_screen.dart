@@ -567,6 +567,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           textInputAction: TextInputAction.next,
         ),
         const SizedBox(height: 20),
+        _buildFormatBar(),
         BugleTextField(
           controller: contentController,
           label: context.t.isNotebook ? 'STORY' : 'BODY',
@@ -584,6 +585,57 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         const SizedBox(height: 28),
         _buildCoverImageBlock(),
       ],
+    );
+  }
+
+  /// Two small buttons that add the `## ` (sub-heading) or `> ` (quote)
+  /// marker to the line the cursor is on. Tapping again removes it.
+  Widget _buildFormatBar() {
+    final t = context.t;
+    Widget button(String label, IconData icon, String marker) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: OutlinedButton.icon(
+        onPressed: () => _toggleLineMarker(marker),
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: t.ink,
+          side: BorderSide(color: t.isNotebook ? t.hairline : t.ink),
+          shape: t.isNotebook
+              ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(999))
+              : const RoundedRectangleBorder(),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 6,
+        children: [
+          button('Sub-heading', Icons.title, '## '),
+          button('Quote', Icons.format_quote, '> '),
+          Text('Put the cursor on a line, then tap.', style: t.caption),
+        ],
+      ),
+    );
+  }
+
+  void _toggleLineMarker(String marker) {
+    final text = contentController.text;
+    final sel = contentController.selection;
+    final at = (sel.isValid ? sel.start : text.length).clamp(0, text.length);
+    final start = at == 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1;
+    final rest = text.substring(start);
+    final hasMarker = rest.startsWith(marker);
+    final next = hasMarker
+        ? text.replaceRange(start, start + marker.length, '')
+        : text.replaceRange(start, start, marker);
+    final delta = hasMarker ? -marker.length : marker.length;
+    final caret = (at + delta).clamp(0, next.length);
+    contentController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: caret),
     );
   }
 
