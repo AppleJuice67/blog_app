@@ -153,7 +153,9 @@ class PostProvider extends ChangeNotifier {
     PostgrestFilterBuilder<List<Map<String, dynamic>>> query,
   ) {
     if (categoryFilter != null) {
-      query = query.eq('category', categoryFilter!);
+      // A story may sit in two categories ("Projects, Ideas"), so match the
+      // name anywhere in the text. No category name contains another.
+      query = query.ilike('category', '%${categoryFilter!}%');
     }
     if (searchQuery.isNotEmpty) {
       // Strip characters that have meaning inside a PostgREST `or` filter.

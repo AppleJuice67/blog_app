@@ -1,12 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../utils/categories.dart';
+import '../widgets/category_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../constants/story_categories.dart';
 import '../constants/story_limits.dart';
 import '../providers/post_provider.dart';
 import '../widgets/bugle/bugle_button.dart';
@@ -1015,7 +1016,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           ),
           const SizedBox(height: 8),
           if (selectedCategory != null)
-            Text(selectedCategory!.toUpperCase(), style: t.eyebrow),
+            Text(
+              displayCategories(selectedCategory)!.toUpperCase(),
+              style: t.eyebrow,
+            ),
           const SizedBox(height: 6),
           Text(
             title.isEmpty ? 'Your title appears here' : title,
@@ -1071,7 +1075,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             const SizedBox(height: 16),
           ],
           Text(
-            'CATEGORY',
+            'CATEGORIES',
             style: nb
                 ? context.t.eyebrow.copyWith(
                     color: context.t.muted,
@@ -1081,27 +1085,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 : context.t.eyebrow.copyWith(color: context.t.ink),
           ),
           const SizedBox(height: 8),
-          DropdownButtonFormField<String?>(
-            initialValue: selectedCategory,
-            hint: const Text('No category'),
-            decoration: appFieldDecoration(context),
-            items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('No category'),
-              ),
-              ...kStoryCategories.map(
-                (category) => DropdownMenuItem<String?>(
-                  value: category,
-                  child: Text(category),
-                ),
-              ),
-            ],
-            onChanged: (category) {
-              setState(() {
-                selectedCategory = category;
-              });
-            },
+          CategoryPicker(
+            selected: selectedCategory,
+            onChanged: (value) => setState(() => selectedCategory = value),
           ),
           const SizedBox(height: 12),
           Material(

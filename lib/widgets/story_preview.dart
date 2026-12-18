@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../theme/app_theme.dart';
+import '../utils/categories.dart';
 import '../utils/read_time.dart';
 import 'bugle/bugle_article.dart';
 import 'bugle/bugle_eyebrow.dart';
@@ -30,7 +31,7 @@ class StoryPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final wide = MediaQuery.sizeOf(context).width >= 700;
-    final cat = category?.trim();
+    final cat = displayCategories(category);
     final shownTitle = title.trim().isEmpty ? 'Your title appears here' : title;
     final meta = [
       DateFormat(

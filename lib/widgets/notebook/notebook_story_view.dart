@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../theme/app_theme.dart';
+import '../../utils/categories.dart';
 import '../../utils/read_time.dart';
 import '../../utils/server_time.dart';
 import '../reaction_bar.dart';
@@ -58,7 +59,7 @@ class NotebookStoryView extends StatelessWidget {
     final author = username == null || username.isEmpty
         ? 'The author'
         : username;
-    final category = (post['category'] as String?)?.trim();
+    final category = displayCategories(post['category'] as String?);
     final subtitle = (post['subtitle'] as String?) ?? '';
 
     return Column(

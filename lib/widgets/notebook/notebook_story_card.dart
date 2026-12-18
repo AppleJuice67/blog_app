@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../theme/app_theme.dart';
+import '../../utils/categories.dart';
 import '../../utils/read_time.dart';
 import '../../utils/server_time.dart';
 import '../owner_actions.dart';
@@ -246,8 +247,7 @@ class _OwnerRow extends StatelessWidget {
 }
 
 String? _category(Map<String, dynamic> post) {
-  final c = (post['category'] as String?)?.trim();
-  return c == null || c.isEmpty ? null : c;
+  return displayCategories(post['category'] as String?);
 }
 
 /// One story in the 3-column grid.
