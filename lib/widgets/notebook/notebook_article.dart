@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../theme/app_theme.dart';
+import '../../utils/reading_size.dart';
 import '../../utils/story_blocks.dart';
 import '../full_image.dart';
 import '../reading_overlay.dart';
 import '../gallery/photo_viewer.dart';
+import 'motion.dart';
 import 'rl_mark.dart';
 
 /// The RL Notes reading column: a journal entry in a narrow serif column.
@@ -34,22 +36,30 @@ class NotebookArticle extends StatelessWidget {
         ? _Figure(url: imageUrls.first, urls: imageUrls)
         : _PolaroidRow(urls: imageUrls);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < blocks.length; i++) ...[
-          _Block(
-            blocks[i],
-            key: blocks[i].type == StoryBlockType.heading
-                ? outline?.keyAt(headings++)
-                : null,
-          ),
-          if (imageUrls.isNotEmpty && i + 1 == slot) photos(),
+    final firstParagraph = blocks.indexWhere(
+      (b) => b.type == StoryBlockType.paragraph,
+    );
+
+    return ValueListenableBuilder<double>(
+      valueListenable: ReadingSize.scale,
+      builder: (context, _, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < blocks.length; i++) ...[
+            _Block(
+              blocks[i],
+              dropCap: i == firstParagraph,
+              key: blocks[i].type == StoryBlockType.heading
+                  ? outline?.keyAt(headings++)
+                  : null,
+            ),
+            if (imageUrls.isNotEmpty && i + 1 == slot) photos(),
+          ],
+          if (imageUrls.isNotEmpty && blocks.isEmpty) photos(),
+          const SizedBox(height: 24),
+          const Center(child: RlMark(size: 30)),
         ],
-        if (imageUrls.isNotEmpty && blocks.isEmpty) photos(),
-        const SizedBox(height: 24),
-        const Center(child: RlMark(size: 30)),
-      ],
+      ),
     );
   }
 }
@@ -57,7 +67,7 @@ class NotebookArticle extends StatelessWidget {
 TextStyle _serif(BuildContext context, {double? size, FontStyle? style}) {
   final wide = MediaQuery.sizeOf(context).width >= 700;
   return GoogleFonts.sourceSerif4(
-    fontSize: size ?? (wide ? 19 : 18),
+    fontSize: (size ?? (wide ? 19 : 18)) * ReadingSize.scale.value,
     height: 1.8,
     fontStyle: style,
     color: context.t.night ? context.t.ink : const Color(0xFF26272C),
@@ -65,12 +75,15 @@ TextStyle _serif(BuildContext context, {double? size, FontStyle? style}) {
 }
 
 class _Block extends StatelessWidget {
-  const _Block(this.block, {super.key});
+  const _Block(this.block, {this.dropCap = false, super.key});
 
   final StoryBlock block;
+  final bool dropCap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ScrollReveal(child: _content(context));
+
+  Widget _content(BuildContext context) {
     final t = context.t;
     final wide = MediaQuery.sizeOf(context).width >= 700;
     switch (block.type) {
@@ -122,7 +135,24 @@ class _Block extends StatelessWidget {
       case StoryBlockType.paragraph:
         return Padding(
           padding: EdgeInsets.only(bottom: wide ? 24 : 20),
-          child: SelectableText(block.text, style: _serif(context)),
+          child: dropCap && block.text.length > 60
+              ? SelectableText.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: block.text.substring(0, 1),
+                        style: t.display.copyWith(
+                          fontSize: (wide ? 40 : 36) * ReadingSize.scale.value,
+                          color: t.accent,
+                          height: 1,
+                        ),
+                      ),
+                      TextSpan(text: block.text.substring(1)),
+                    ],
+                  ),
+                  style: _serif(context),
+                )
+              : SelectableText(block.text, style: _serif(context)),
         );
     }
   }

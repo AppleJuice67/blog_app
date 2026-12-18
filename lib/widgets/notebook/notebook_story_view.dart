@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -159,13 +161,22 @@ class NotebookStoryView extends StatelessWidget {
             ),
           ),
         ),
-        if (related.isNotEmpty)
+        Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 700 + margin * 2),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: margin),
+              child: _StoryEnd(post: post, next: related.firstOrNull),
+            ),
+          ),
+        ),
+        if (related.length > 1)
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1280),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(margin, wide ? 40 : 24, margin, 8),
-                child: _Related(posts: related),
+                child: _Related(posts: related.skip(1).toList()),
               ),
             ),
           ),
@@ -274,6 +285,91 @@ class _Byline extends StatelessWidget {
         spacing: 12,
         children: [who, actions],
       ),
+    );
+  }
+}
+
+/// After the last paragraph: copy the link, and a card for the next story.
+class _StoryEnd extends StatelessWidget {
+  const _StoryEnd({required this.post, required this.next});
+
+  final Map<String, dynamic> post;
+  final Map<String, dynamic>? next;
+
+  Future<void> _copy(BuildContext context) async {
+    final title = post['title'] ?? '';
+    final text = kIsWeb
+        ? '$title\n${Uri.base.origin}${Uri.base.path}#/post/${post['id']}'
+        : '$title';
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Story link copied.')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final n = next;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () => _copy(context),
+            icon: const Icon(Icons.link, size: 18),
+            label: const Text('Copy link'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: t.ink,
+              side: BorderSide(color: t.hairline),
+              minimumSize: const Size(44, 44),
+              shape: const StadiumBorder(),
+            ),
+          ),
+        ),
+        if (n != null) ...[
+          const SizedBox(height: 20),
+          Semantics(
+            button: true,
+            label: 'Up next: ${n['title'] ?? ''}',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () =>
+                    context.pushReplacement('/post/${n['id']}', extra: n),
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: t.accentSoft,
+                    borderRadius: BorderRadius.circular(t.radiusCard),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('UP NEXT', style: t.eyebrow),
+                            const SizedBox(height: 6),
+                            Text(
+                              (n['title'] as String?) ?? '',
+                              style: t.headline.copyWith(fontSize: 22),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Icon(Icons.arrow_forward, color: t.accent),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

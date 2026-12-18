@@ -68,6 +68,74 @@ class _FadeUpState extends State<FadeUp> with SingleTickerProviderStateMixin {
   }
 }
 
+/// Fades its child in, once, the first time it scrolls into view. Shows at
+/// once when there is nothing to scroll in or the device asks for less motion.
+class ScrollReveal extends StatefulWidget {
+  const ScrollReveal({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<ScrollReveal> createState() => _ScrollRevealState();
+}
+
+class _ScrollRevealState extends State<ScrollReveal> {
+  bool _shown = false;
+  ScrollPosition? _pos;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_shown) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shown = true;
+      return;
+    }
+    final pos = Scrollable.maybeOf(context)?.position;
+    if (pos == null) {
+      _shown = true;
+      return;
+    }
+    if (!identical(pos, _pos)) {
+      _pos?.removeListener(_check);
+      _pos = pos..addListener(_check);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  void _check() {
+    if (_shown || !mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    if (top < MediaQuery.sizeOf(context).height * 0.92) {
+      _pos?.removeListener(_check);
+      setState(() => _shown = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pos?.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOut,
+      opacity: _shown ? 1 : 0,
+      child: AnimatedSlide(
+        duration: const Duration(milliseconds: 650),
+        curve: Curves.easeOutCubic,
+        offset: _shown ? Offset.zero : const Offset(0, 0.03),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// Shrinks its child slightly while a pointer is pressed on it. Listens to the
 /// raw pointer, so it never competes with the child's own tap handling.
 class PressScale extends StatefulWidget {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../utils/reading_size.dart';
 import '../utils/story_blocks.dart';
 
 /// Keys for a story's sub-headings so the page can scroll to them and know
@@ -59,6 +60,11 @@ class ReadingOverlay extends StatelessWidget {
     return Stack(
       children: [
         child,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: _ReaderTools(controller: controller, reduce: reduce),
+        ),
         Positioned(
           top: topInset,
           left: 0,
@@ -155,6 +161,117 @@ class ReadingOverlay extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Small floating tools: text size, and a way back to the top once the reader
+/// has scrolled a while.
+class _ReaderTools extends StatelessWidget {
+  const _ReaderTools({required this.controller, required this.reduce});
+
+  final ScrollController controller;
+  final bool reduce;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final radius = t.isNotebook
+        ? BorderRadius.circular(999)
+        : BorderRadius.zero;
+
+    Widget tool({
+      required String label,
+      required VoidCallback onTap,
+      required Widget child,
+    }) => Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: SizedBox(width: 44, height: 44, child: Center(child: child)),
+        ),
+      ),
+    );
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([controller, ReadingSize.scale]),
+      builder: (context, _) {
+        final far = controller.hasClients && controller.offset > 700;
+        final dim = t.muted;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            AnimatedOpacity(
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              opacity: far ? 1 : 0,
+              child: IgnorePointer(
+                ignoring: !far,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: t.accent,
+                    shape: RoundedRectangleBorder(borderRadius: radius),
+                    child: tool(
+                      label: 'Back to top',
+                      onTap: () => controller.animateTo(
+                        0,
+                        duration: reduce
+                            ? Duration.zero
+                            : const Duration(milliseconds: 600),
+                        curve: Curves.easeInOutCubic,
+                      ),
+                      child: Icon(Icons.arrow_upward, color: t.onAccent),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Material(
+              color: t.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
+                side: BorderSide(color: t.isNotebook ? t.hairline : t.ink),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  tool(
+                    label: 'Smaller text',
+                    onTap: ReadingSize.smaller,
+                    child: Text(
+                      'A',
+                      style: t.caption.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: ReadingSize.canShrink ? t.ink : dim,
+                      ),
+                    ),
+                  ),
+                  tool(
+                    label: 'Larger text',
+                    onTap: ReadingSize.bigger,
+                    child: Text(
+                      'A',
+                      style: t.caption.copyWith(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: ReadingSize.canGrow ? t.ink : dim,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
