@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../utils/intro_gate.dart';
 import 'app_theme.dart';
 import 'theme_controller.dart';
 
@@ -27,6 +29,8 @@ class ThemeTransitionHost extends StatefulWidget {
     required this.controller,
     required this.child,
     this.speed = 1.0,
+    this.intro = false,
+    this.introGate,
     super.key,
   });
 
@@ -35,6 +39,14 @@ class ThemeTransitionHost extends StatefulWidget {
 
   /// Multiplies every duration (tests use a small value).
   final double speed;
+
+  /// Plays the current look's animation once when the app first opens or the
+  /// page is reloaded. A tap skips it; reduced motion turns it off.
+  final bool intro;
+
+  /// Decides whether the opening animation plays this time. By default it
+  /// plays once per session and only on the home page (see [shouldPlayIntro]).
+  final bool Function()? introGate;
 
   @override
   State<ThemeTransitionHost> createState() => _ThemeTransitionHostState();
@@ -50,6 +62,10 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   _Kind _kind = _Kind.none;
   bool _applied = false;
   VoidCallback? _apply;
+
+  // The opening animation (see [ThemeTransitionHost.intro]).
+  bool _introChecked = false;
+  bool _intro = false;
 
   // Night-mode reveal: a picture of the page as it was, and where it starts.
   ui.Image? _snapshot;
@@ -71,6 +87,55 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
     widget.controller.transitionHook = _run;
     widget.controller.nightHook = _runNight;
     _anim.addListener(_onTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_introChecked) return;
+    _introChecked = true;
+    if (!widget.intro || MediaQuery.disableAnimationsOf(context)) return;
+    if (!(widget.introGate ?? shouldPlayIntro)()) return;
+    // Set up before the first frame is built, so the page never flashes
+    // before the animation covers it.
+    final bugle = widget.controller.id == AppThemeId.bugle;
+    _intro = true;
+    _applied = true; // nothing to switch: the look is already the right one
+    _kind = bugle ? _Kind.newspaper : _Kind.brand;
+    // Shorter than the switching version, and the paper veil starts already
+    // covering the page instead of fading in.
+    final ms = bugle ? _newspaperMs * 0.75 : _brandMs * 0.62;
+    final start = bugle ? 0.0 : 0.35 / 5.2;
+    _anim.duration = Duration(milliseconds: (ms * widget.speed).round());
+    _anim.value = start;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _playIntro(start));
+  }
+
+  Future<void> _playIntro(double start) async {
+    if (!mounted) return;
+    final done = Completer<void>();
+    void watch(AnimationStatus s) {
+      if (s == AnimationStatus.completed && !done.isCompleted) done.complete();
+    }
+
+    _anim.addStatusListener(watch);
+    _anim.forward(from: start);
+    await done.future;
+    _anim.removeStatusListener(watch);
+    if (!mounted) return;
+    setState(() {
+      _kind = _Kind.none;
+      _intro = false;
+    });
+  }
+
+  void _skipIntro() {
+    if (!_intro || !_anim.isAnimating) return;
+    _anim.animateTo(
+      1,
+      duration: Duration(milliseconds: (300 * widget.speed).round()),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
@@ -114,13 +179,17 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
 
     if (target == AppThemeId.bugle) {
       setState(() => _kind = _Kind.newspaper);
-      _anim.duration = Duration(milliseconds: (_newspaperMs * widget.speed).round());
+      _anim.duration = Duration(
+        milliseconds: (_newspaperMs * widget.speed).round(),
+      );
       await _anim.forward(from: 0);
       if (!_applied) apply();
     } else {
       // A soft paper veil with the RL mark; the theme switches behind it.
       setState(() => _kind = _Kind.brand);
-      _anim.duration = Duration(milliseconds: (_brandMs * widget.speed).round());
+      _anim.duration = Duration(
+        milliseconds: (_brandMs * widget.speed).round(),
+      );
       await _anim.forward(from: 0);
       if (!_applied) apply();
     }
@@ -179,23 +248,27 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
         RepaintBoundary(key: _boundary, child: widget.child),
         if (_kind != _Kind.none)
           Positioned.fill(
-            child: AbsorbPointer(
-              child: AnimatedBuilder(
-                animation: _anim,
-                builder: (context, _) => switch (_kind) {
-                  _Kind.newspaper => _Newspaper(t: _anim.value),
-                  _Kind.night => _NightReveal(
-                    t: _anim.value,
-                    snapshot: _snapshot,
-                    origin: _nightOrigin,
-                    press: _nightPress,
-                    edge: _nightEdge,
-                  ),
-                  _ => _BrandVeil(
-                    t: _anim.value,
-                    night: widget.controller.night,
-                  ),
-                },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _skipIntro,
+              child: AbsorbPointer(
+                child: AnimatedBuilder(
+                  animation: _anim,
+                  builder: (context, _) => switch (_kind) {
+                    _Kind.newspaper => _Newspaper(t: _anim.value),
+                    _Kind.night => _NightReveal(
+                      t: _anim.value,
+                      snapshot: _snapshot,
+                      origin: _nightOrigin,
+                      press: _nightPress,
+                      edge: _nightEdge,
+                    ),
+                    _ => _BrandVeil(
+                      t: _anim.value,
+                      night: widget.controller.night,
+                    ),
+                  },
+                ),
               ),
             ),
           ),
@@ -253,12 +326,12 @@ class _BrandVeil extends StatelessWidget {
 
               // Size the handwriting so the longest line fits the page.
               TextStyle style(double size, Color c) => GoogleFonts.caveat(
-                    fontSize: size,
-                    fontWeight: FontWeight.w600,
-                    height: 1,
-                    color: c,
-                    decoration: TextDecoration.none,
-                  );
+                fontSize: size,
+                fontWeight: FontWeight.w600,
+                height: 1,
+                color: c,
+                decoration: TextDecoration.none,
+              );
               double width(String s, double size) {
                 final tp = TextPainter(
                   text: TextSpan(text: s, style: style(size, nb.ink)),
@@ -267,7 +340,9 @@ class _BrandVeil extends StatelessWidget {
                 return tp.width;
               }
 
-              final longest = _noteLines.reduce((a, b) => a.length > b.length ? a : b);
+              final longest = _noteLines.reduce(
+                (a, b) => a.length > b.length ? a : b,
+              );
               final size = (40 * avail / width(longest, 40)).clamp(22.0, 46.0);
 
               // Lines sit on the rules; the block is centred on the page.
@@ -275,7 +350,13 @@ class _BrandVeil extends StatelessWidget {
               final kids = <Widget>[
                 Positioned.fill(
                   child: CustomPaint(
-                    painter: _RulesPainter(sec, nb.accent, margin, y0 % _gap, _gap),
+                    painter: _RulesPainter(
+                      sec,
+                      nb.accent,
+                      margin,
+                      y0 % _gap,
+                      _gap,
+                    ),
                   ),
                 ),
               ];
@@ -283,8 +364,9 @@ class _BrandVeil extends StatelessWidget {
               Offset? pen;
               for (var i = 0; i < _noteLines.length; i++) {
                 final start = 1.0 + i * 1.15;
-                final p = Curves.easeInOut
-                    .transform(((sec - start) / 1.0).clamp(0.0, 1.0));
+                final p = Curves.easeInOut.transform(
+                  ((sec - start) / 1.0).clamp(0.0, 1.0),
+                );
                 final color = i == _noteLines.length - 1 ? nb.accent : nb.ink;
                 final w = width(_noteLines[i], size);
                 final top = y0 + i * _gap - size + 6;
@@ -306,7 +388,10 @@ class _BrandVeil extends StatelessWidget {
                   ),
                 );
                 if (p > 0 && p < 1) {
-                  pen = Offset(left + w * p, y0 + i * _gap + math.sin(sec * 22) * 2);
+                  pen = Offset(
+                    left + w * p,
+                    y0 + i * _gap + math.sin(sec * 22) * 2,
+                  );
                 }
               }
               if (pen != null) {
@@ -353,8 +438,9 @@ class _RulesPainter extends CustomPainter {
       ..strokeWidth = 1.2;
     var i = 0;
     for (var y = offset + gap; y < size.height; y += gap, i++) {
-      final p = Curves.easeOut
-          .transform(((sec - 0.15 - i * 0.05) / 0.6).clamp(0.0, 1.0));
+      final p = Curves.easeOut.transform(
+        ((sec - 0.15 - i * 0.05) / 0.6).clamp(0.0, 1.0),
+      );
       if (p <= 0) continue;
       canvas.drawLine(Offset(0, y), Offset(size.width * p, y), paint);
     }
@@ -373,7 +459,7 @@ class _RulesPainter extends CustomPainter {
 }
 
 class _Newspaper extends StatelessWidget {
-  const _Newspaper({required this.t});
+  const _Newspaper({required this.t}) : super(key: const Key('newspaper'));
   final double t;
 
   @override
@@ -489,7 +575,12 @@ class _NightPainter extends CustomPainter {
     if (img == null) return;
     final full = Offset.zero & size;
     final p = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
-    final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      img.width.toDouble(),
+      img.height.toDouble(),
+    );
 
     canvas.save();
     if (press) {

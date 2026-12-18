@@ -5,6 +5,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/reading_size.dart';
 import '../../utils/story_blocks.dart';
 import '../full_image.dart';
+import '../story_image.dart';
 import '../reading_overlay.dart';
 import '../gallery/photo_viewer.dart';
 import 'motion.dart';
@@ -199,7 +200,7 @@ class _Figure extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: ExcludeSemantics(
-                          child: Image.network(
+                          child: storyImage(
                             url,
                             fit: BoxFit.contain,
                             frameBuilder: (context, child, frame, sync) =>
