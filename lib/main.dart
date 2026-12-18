@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'utils/reading_size.dart';
 import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   );
 
   final themeController = await ThemeController.load();
+  await ReadingSize.load();
 
   runApp(
     MultiProvider(

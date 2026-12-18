@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../theme/app_theme.dart';
+import '../../utils/reading_size.dart';
 import '../../utils/story_blocks.dart';
 import '../full_image.dart';
 import '../reading_overlay.dart';
 import '../gallery/photo_viewer.dart';
+import '../notebook/motion.dart';
 import 'bugle_eyebrow.dart';
 
 /// The Bugle reading layout: a newspaper article. Text runs in two columns on
@@ -42,30 +44,36 @@ class BugleArticle extends StatelessWidget {
     final before = blocks.take(slot).toList();
     final after = blocks.skip(slot).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (imageUrls.isNotEmpty) _LeadPhoto(urls: imageUrls),
-        _Columns(
-          blocks: before,
-          twoColumns: twoColumns,
-          leadIn: true,
-          keys: keys,
-        ),
-        if (hasSpread) _Spread(urls: imageUrls),
-        _Columns(
-          blocks: after,
-          twoColumns: twoColumns,
-          leadIn: false,
-          keys: keys,
-        ),
-      ],
+    return ValueListenableBuilder<double>(
+      valueListenable: ReadingSize.scale,
+      builder: (context, _, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (imageUrls.isNotEmpty) _LeadPhoto(urls: imageUrls),
+          _Columns(
+            blocks: before,
+            twoColumns: twoColumns,
+            leadIn: true,
+            keys: keys,
+          ),
+          if (hasSpread) _Spread(urls: imageUrls),
+          _Columns(
+            blocks: after,
+            twoColumns: twoColumns,
+            leadIn: false,
+            keys: keys,
+          ),
+        ],
+      ),
     );
   }
 }
 
-TextStyle _body(BuildContext context) =>
-    GoogleFonts.sourceSerif4(fontSize: 17, height: 1.65, color: context.t.ink);
+TextStyle _body(BuildContext context) => GoogleFonts.sourceSerif4(
+  fontSize: 17 * ReadingSize.scale.value,
+  height: 1.65,
+  color: context.t.ink,
+);
 
 class _Columns extends StatelessWidget {
   const _Columns({
@@ -158,7 +166,9 @@ class _BugleBlock extends StatelessWidget {
   final bool leadIn;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ScrollReveal(child: _content(context));
+
+  Widget _content(BuildContext context) {
     final t = context.t;
     switch (block.type) {
       case StoryBlockType.heading:
@@ -382,7 +392,9 @@ class _Figure extends StatelessWidget {
                       children: [
                         FullImage(
                           url: urls[index],
-                          background: t.night ? t.surface : Colors.grey.shade200,
+                          background: t.night
+                              ? t.surface
+                              : Colors.grey.shade200,
                         ),
                         if (more > 0)
                           ColoredBox(

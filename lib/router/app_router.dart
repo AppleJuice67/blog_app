@@ -42,14 +42,44 @@ final GoRouter appRouter = GoRouter(
     // story as `extra` only makes the first paint instant.
     GoRoute(
       path: '/post/:id',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final id = int.tryParse(state.pathParameters['id'] ?? '');
-        if (id == null) return const NotFoundScreen();
         final extra = state.extra;
-        return PostDetailsScreen(
-          key: ValueKey('post-$id'),
-          postId: id,
-          initialPost: extra is Map<String, dynamic> ? extra : null,
+        final reduce = MediaQuery.disableAnimationsOf(context);
+        return CustomTransitionPage<void>(
+          key: state.pageKey,
+          transitionDuration: reduce
+              ? Duration.zero
+              : const Duration(milliseconds: 380),
+          reverseTransitionDuration: reduce
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          child: id == null
+              ? const NotFoundScreen()
+              : PostDetailsScreen(
+                  key: ValueKey('post-$id'),
+                  postId: id,
+                  initialPost: extra is Map<String, dynamic> ? extra : null,
+                ),
+          // A soft slide up with a fade, so opening a story feels like turning
+          // a page rather than jumping.
+          transitionsBuilder: (context, animation, _, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween(
+                  begin: const Offset(0, 0.04),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
         );
       },
     ),
