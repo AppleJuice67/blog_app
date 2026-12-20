@@ -7,6 +7,7 @@ import '../screens/login_screen.dart';
 import '../screens/not_found_screen.dart';
 import '../screens/post_details_screen.dart';
 import '../screens/home_screen.dart';
+import '../screens/journal_screen.dart';
 import '../theme/app_theme.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -14,6 +15,10 @@ final GoRouter appRouter = GoRouter(
   routes: [
     GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+    GoRoute(
+      path: '/journal',
+      builder: (context, state) => const JournalScreen(),
+    ),
     GoRoute(
       path: '/create-post',
       builder: (context, state) {

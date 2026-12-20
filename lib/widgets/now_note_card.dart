@@ -76,7 +76,7 @@ class _NowNoteCardState extends State<NowNoteCard> {
         : Text(note.body, style: t.body.copyWith(fontSize: 17, height: 1.5));
 
     return Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 4),
+      padding: EdgeInsets.only(top: 20, bottom: notebook ? 4 : 20),
       child: Semantics(
         container: true,
         label: 'What the author is working on now',

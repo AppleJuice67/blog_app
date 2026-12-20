@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../utils/read_stories.dart';
+import '../widgets/author_card.dart';
 import '../utils/categories.dart';
 import '../widgets/reaction_bar.dart';
 import '../widgets/skeleton.dart';
@@ -76,6 +78,11 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     super.dispose();
   }
 
+  String? _authorName(Map<String, dynamic> post) {
+    final name = (post['username'] as String?)?.trim();
+    return name == null || name.isEmpty || name == 'Unknown User' ? null : name;
+  }
+
   Future<void> _load() async {
     final posts = context.read<PostProvider>();
     try {
@@ -85,6 +92,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         setState(() => _state = _LoadState.notFound);
         return;
       }
+      ReadStories.mark(widget.postId);
       final data = await Supabase.instance.client
           .from('post_images')
           .select()
@@ -241,16 +249,23 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                       Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 960),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: ReactionBar(
-                              postId: widget.postId,
-                              allowed:
-                                  (post['allow_reactions'] as bool?) ?? true,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12, bottom: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: ReactionBar(
+                                postId: widget.postId,
+                                allowed:
+                                    (post['allow_reactions'] as bool?) ?? true,
+                              ),
                             ),
                           ),
                         ),
                       ),
+                      if (_authorName(post) != null) ...[
+                        const SizedBox(height: 24),
+                        AuthorCard(name: _authorName(post)!),
+                      ],
                       if (relatedPosts.isNotEmpty) ...[
                         const SizedBox(height: 32),
                         Center(

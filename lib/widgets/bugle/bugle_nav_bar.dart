@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../theme_selector.dart';
 import '../web_painter.dart';
@@ -66,7 +67,7 @@ class BugleNavBar extends StatelessWidget {
                               PopupMenuButton<_NavAction>(
                                 tooltip: 'Open navigation menu',
                                 icon: Icon(Icons.menu, color: context.t.ink),
-                                onSelected: _handleAction,
+                                onSelected: (a) => _handleAction(context, a),
                                 itemBuilder: (context) => _menuItems(),
                               ),
                             ],
@@ -82,6 +83,11 @@ class BugleNavBar extends StatelessWidget {
                           onPressed: onLatestStories,
                           style: _linkStyle(context),
                           child: const Text('Latest stories'),
+                        ),
+                        TextButton(
+                          onPressed: () => context.push('/journal'),
+                          style: _linkStyle(context),
+                          child: const Text('Archive'),
                         ),
                         if (isOwner)
                           TextButton(
@@ -117,6 +123,7 @@ class BugleNavBar extends StatelessWidget {
         value: _NavAction.latestStories,
         child: Text('Latest stories'),
       ),
+      const PopupMenuItem(value: _NavAction.archive, child: Text('Archive')),
       if (isOwner)
         const PopupMenuItem(
           value: _NavAction.writeStory,
@@ -129,10 +136,12 @@ class BugleNavBar extends StatelessWidget {
     ];
   }
 
-  void _handleAction(_NavAction action) {
+  void _handleAction(BuildContext context, _NavAction action) {
     switch (action) {
       case _NavAction.latestStories:
         onLatestStories();
+      case _NavAction.archive:
+        context.push('/journal');
       case _NavAction.writeStory:
         onWriteStory();
       case _NavAction.logout:
@@ -146,4 +155,4 @@ class BugleNavBar extends StatelessWidget {
   );
 }
 
-enum _NavAction { latestStories, writeStory, logout }
+enum _NavAction { latestStories, archive, writeStory, logout }

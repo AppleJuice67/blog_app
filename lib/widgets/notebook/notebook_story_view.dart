@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/categories.dart';
 import '../../utils/read_time.dart';
 import '../../utils/server_time.dart';
+import '../author_card.dart';
 import '../reaction_bar.dart';
 import '../reading_overlay.dart';
 import 'notebook_article.dart';
@@ -293,6 +294,11 @@ class _Byline extends StatelessWidget {
 class _StoryEnd extends StatelessWidget {
   const _StoryEnd({required this.post, required this.next});
 
+  static String? _author(Map<String, dynamic> post) {
+    final name = (post['username'] as String?)?.trim();
+    return name == null || name.isEmpty || name == 'Unknown User' ? null : name;
+  }
+
   final Map<String, dynamic> post;
   final Map<String, dynamic>? next;
 
@@ -311,6 +317,10 @@ class _StoryEnd extends StatelessWidget {
               allowed: (post['allow_reactions'] as bool?) ?? true,
             ),
           ),
+        if (_author(post) != null) ...[
+          const SizedBox(height: 20),
+          AuthorCard(name: _author(post)!),
+        ],
         if (n != null) ...[
           const SizedBox(height: 20),
           Semantics(

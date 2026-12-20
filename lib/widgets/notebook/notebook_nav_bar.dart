@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../theme/app_theme.dart';
 import '../night_toggle.dart';
@@ -14,8 +15,12 @@ class NotebookNavBar extends StatelessWidget {
     required this.onStories,
     required this.onWriteStory,
     required this.onLogout,
+    this.onJournal = false,
     super.key,
   });
+
+  /// True on the "All entries" page, so that link shows as the current one.
+  final bool onJournal;
 
   final bool isLoggedIn;
   final bool isOwner;
@@ -44,7 +49,17 @@ class NotebookNavBar extends StatelessWidget {
                 const NotebookLogo(),
                 const Spacer(),
                 if (wide) ...[
-                  _NavLink(label: t.copy.navFeed, active: true, onTap: onStories),
+                  _NavLink(
+                    label: t.copy.navFeed,
+                    active: !onJournal,
+                    onTap: onStories,
+                  ),
+                  const SizedBox(width: 36),
+                  _NavLink(
+                    label: 'All entries',
+                    active: onJournal,
+                    onTap: () => context.push('/journal'),
+                  ),
                   if (isOwner) ...[
                     const SizedBox(width: 36),
                     _NavLink(label: 'Write a story', onTap: onWriteStory),
@@ -66,14 +81,24 @@ class NotebookNavBar extends StatelessWidget {
                     constraints: const BoxConstraints(minWidth: 200),
                     onSelected: (action) => action(),
                     itemBuilder: (context) => [
-                      PopupMenuItem(value: onStories, child: Text(t.copy.navFeed)),
+                      PopupMenuItem(
+                        value: onStories,
+                        child: Text(t.copy.navFeed),
+                      ),
+                      PopupMenuItem(
+                        value: () => context.push('/journal'),
+                        child: const Text('All entries'),
+                      ),
                       if (isOwner)
                         PopupMenuItem(
                           value: onWriteStory,
                           child: const Text('Write a story'),
                         ),
                       if (isLoggedIn)
-                        PopupMenuItem(value: onLogout, child: const Text('Log out')),
+                        PopupMenuItem(
+                          value: onLogout,
+                          child: const Text('Log out'),
+                        ),
                       const PopupMenuDivider(),
                       const ThemeMenuEntry<VoidCallback>(),
                     ],
@@ -122,7 +147,11 @@ class NotebookLogo extends StatelessWidget {
 }
 
 class _NavLink extends StatelessWidget {
-  const _NavLink({required this.label, required this.onTap, this.active = false});
+  const _NavLink({
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
 
   final String label;
   final VoidCallback onTap;

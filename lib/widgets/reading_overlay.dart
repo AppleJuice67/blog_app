@@ -167,8 +167,78 @@ class ReadingOverlay extends StatelessWidget {
 
 /// Small floating tools: text size, and a way back to the top once the reader
 /// has scrolled a while.
-class _ReaderTools extends StatelessWidget {
+/// On narrow screens the tools would cover the text, so they slide away while
+/// the reader scrolls down and come back when they scroll up or reach the end.
+class _ReaderTools extends StatefulWidget {
   const _ReaderTools({required this.controller, required this.reduce});
+
+  final ScrollController controller;
+  final bool reduce;
+
+  @override
+  State<_ReaderTools> createState() => _ReaderToolsState();
+}
+
+class _ReaderToolsState extends State<_ReaderTools> {
+  double _last = 0;
+  bool _shown = true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final c = widget.controller;
+    if (!c.hasClients) return;
+    final offset = c.offset;
+    final delta = offset - _last;
+    _last = offset;
+    final nearEnd =
+        c.position.hasContentDimensions &&
+        offset >= c.position.maxScrollExtent - 48;
+    bool next = _shown;
+    if (nearEnd || offset < 120 || delta < -6) {
+      next = true;
+    } else if (delta > 6) {
+      next = false;
+    }
+    if (next != _shown) setState(() => _shown = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final show = !narrow || _shown;
+    final d = widget.reduce ? Duration.zero : const Duration(milliseconds: 220);
+    return AnimatedSlide(
+      duration: d,
+      curve: Curves.easeOutCubic,
+      offset: show ? Offset.zero : const Offset(0, 1.6),
+      child: AnimatedOpacity(
+        duration: d,
+        opacity: show ? 1 : 0,
+        child: IgnorePointer(
+          ignoring: !show,
+          child: _ReaderToolsBody(
+            controller: widget.controller,
+            reduce: widget.reduce,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReaderToolsBody extends StatelessWidget {
+  const _ReaderToolsBody({required this.controller, required this.reduce});
 
   final ScrollController controller;
   final bool reduce;

@@ -8,6 +8,7 @@ import 'bugle/bugle_eyebrow.dart';
 import 'full_image.dart';
 import 'notebook/motion.dart';
 import 'owner_actions.dart';
+import 'read_badge.dart';
 import '../theme/app_theme.dart';
 
 class PostCard extends StatelessWidget {
@@ -131,9 +132,13 @@ class PostCard extends StatelessWidget {
                   aspectRatio: featured ? 2 : 16 / 9,
                   child: FullImage(
                     url: imageUrl!,
-                    background: context.t.night ? context.t.surface : Colors.grey.shade200,
+                    background: context.t.night
+                        ? context.t.surface
+                        : Colors.grey.shade200,
                     onError: () => Container(
-                      color: context.t.night ? context.t.surface : Colors.grey.shade200,
+                      color: context.t.night
+                          ? context.t.surface
+                          : Colors.grey.shade200,
                       child: Icon(Icons.broken_image, color: context.t.ink),
                     ),
                   ),
@@ -175,10 +180,16 @@ class PostCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (displayEyebrow != null) ...[
-            BugleEyebrow(displayEyebrow),
-            const SizedBox(height: 8),
-          ],
+          Row(
+            children: [
+              if (displayEyebrow != null)
+                Expanded(child: BugleEyebrow(displayEyebrow))
+              else
+                const Spacer(),
+              ReadBadge(postId: id),
+            ],
+          ),
+          if (displayEyebrow != null) const SizedBox(height: 8),
           titleText,
           const SizedBox(height: 8),
           subtitleText,
