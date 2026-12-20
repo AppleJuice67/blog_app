@@ -186,7 +186,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: _buildFilters(postProvider),
                         ),
                         _buildFeed(postProvider, authProvider, onWriteStory),
-                        _buildPager(postProvider),
+                        if (postProvider.posts.isNotEmpty &&
+                            postProvider.totalPages > 1)
+                          _buildPager(postProvider),
                         const SizedBox(height: 32),
                         if (authProvider.isOwner) ...[
                           BugleStoryCta(onWriteStory: onWriteStory),

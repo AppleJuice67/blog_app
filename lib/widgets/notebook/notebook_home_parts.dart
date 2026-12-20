@@ -98,11 +98,11 @@ class NotebookHero extends StatelessWidget {
               children: [
                 text,
                 const SizedBox(height: 12),
-                const Align(
+                Align(
                   alignment: Alignment.centerRight,
                   child: SizedBox(
-                    width: 220,
-                    child: FadeUp(
+                    width: width < 500 ? 170 : 220,
+                    child: const FadeUp(
                       delay: Duration(milliseconds: 260),
                       offset: 28,
                       child: DoodleStickers(),

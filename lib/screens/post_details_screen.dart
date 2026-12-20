@@ -241,12 +241,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                       Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 960),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: ReactionBar(
-                              postId: widget.postId,
-                              allowed:
-                                  (post['allow_reactions'] as bool?) ?? true,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12, bottom: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: ReactionBar(
+                                postId: widget.postId,
+                                allowed:
+                                    (post['allow_reactions'] as bool?) ?? true,
+                              ),
                             ),
                           ),
                         ),

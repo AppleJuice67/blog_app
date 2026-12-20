@@ -40,7 +40,7 @@ class AppTextStyles {
   );
 
   static TextStyle get caption =>
-      GoogleFonts.playfairDisplay(fontSize: 12, color: AppColors.mutedText);
+      GoogleFonts.playfairDisplay(fontSize: 13, color: AppColors.mutedText);
 
   static TextStyle get button =>
       GoogleFonts.bebasNeue(fontSize: 18, letterSpacing: 1.5);
