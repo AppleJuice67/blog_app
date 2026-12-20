@@ -302,11 +302,20 @@ class NotebookStories extends StatelessWidget {
                   style: t.headline.copyWith(fontSize: wide ? 30 : 24),
                 ),
               ),
-              if (wide)
-                Text(
-                  '${posts.length} of $total ${total == 1 ? 'story' : 'stories'}',
-                  style: t.caption.copyWith(fontWeight: FontWeight.w500),
+              TextButton(
+                onPressed: () => context.push('/journal'),
+                style: TextButton.styleFrom(
+                  foregroundColor: t.link,
+                  minimumSize: const Size(44, 44),
                 ),
+                child: Text(
+                  wide ? 'All $total entries →' : 'All entries →',
+                  style: t.caption.copyWith(
+                    color: t.link,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ],
           ),
           SizedBox(height: wide ? 24 : 16),

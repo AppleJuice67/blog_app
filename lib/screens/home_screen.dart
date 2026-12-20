@@ -13,6 +13,7 @@ import '../providers/post_provider.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_footer.dart';
+import '../widgets/bugle/bugle_in_brief.dart';
 import '../widgets/bugle/bugle_nav_bar.dart';
 import '../widgets/bugle/bugle_story_cta.dart';
 import '../widgets/bugle/bugle_web_divider.dart';
@@ -554,7 +555,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Text(date, style: context.t.caption),
                             const SizedBox(height: 4),
-                            Text('PRICE 50¢', style: context.t.caption),
+                            Text(_issueLine(context), style: context.t.caption),
                           ],
                         );
                       }
@@ -562,7 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(date, style: context.t.caption),
-                          Text('PRICE 50¢', style: context.t.caption),
+                          Text(_issueLine(context), style: context.t.caption),
                         ],
                       );
                     },
@@ -592,6 +593,16 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, constraints) {
         final posts = postProvider.posts;
         final remainingPosts = posts.skip(1).toList();
+        // Wide first page: the lead story sits beside an "In brief" column of
+        // the next few headlines, and only stories past those fill the grid.
+        final frontPage =
+            constraints.maxWidth >= 900 &&
+            postProvider.currentPage == 0 &&
+            !postProvider.hasActiveFilters;
+        final brief = frontPage
+            ? remainingPosts.take(4).toList()
+            : const <Map<String, dynamic>>[];
+        final gridPosts = remainingPosts.skip(brief.length).toList();
         final cardWidth = (constraints.maxWidth - 20) / 2;
         final desktopCardHeight = (cardWidth - 12) * 9 / 16 + 12 + 390;
 
@@ -602,31 +613,34 @@ class _HomeScreenState extends State<HomeScreen> {
             const BugleEyebrow('THE LATEST STORIES'),
             const SizedBox(height: 8),
             const BugleWebDivider(),
-            FadeUp(
-              delay: const Duration(milliseconds: 340),
-              child: PostCard(
-                id: posts.first['id'],
-                authorId: posts.first['user_id'] ?? '',
-                title: posts.first['title'] ?? '',
-                subtitle: posts.first['subtitle'] ?? '',
-                content: posts.first['content'] ?? '',
-                imageUrl: posts.first['image_url'],
-                createdAt: posts.first['created_at'],
-                username: posts.first['username'] ?? 'Unknown User',
-                isLoggedIn: authProvider.isLoggedIn,
-                onRefresh: postProvider.fetchPosts,
-                heroCount: posts.first['hero_count'] ?? 0,
-                menaceCount: posts.first['menace_count'] ?? 0,
-                userVote: posts.first['user_vote'],
-                category: posts.first['category'] as String?,
-                allowReactions:
-                    (posts.first['allow_reactions'] as bool?) ?? true,
-                featured: true,
-                eyebrow: "THE EDITOR'S PICK",
+            _withInBrief(
+              brief,
+              FadeUp(
+                delay: const Duration(milliseconds: 340),
+                child: PostCard(
+                  id: posts.first['id'],
+                  authorId: posts.first['user_id'] ?? '',
+                  title: posts.first['title'] ?? '',
+                  subtitle: posts.first['subtitle'] ?? '',
+                  content: posts.first['content'] ?? '',
+                  imageUrl: posts.first['image_url'],
+                  createdAt: posts.first['created_at'],
+                  username: posts.first['username'] ?? 'Unknown User',
+                  isLoggedIn: authProvider.isLoggedIn,
+                  onRefresh: postProvider.fetchPosts,
+                  heroCount: posts.first['hero_count'] ?? 0,
+                  menaceCount: posts.first['menace_count'] ?? 0,
+                  userVote: posts.first['user_vote'],
+                  category: posts.first['category'] as String?,
+                  allowReactions:
+                      (posts.first['allow_reactions'] as bool?) ?? true,
+                  featured: true,
+                  eyebrow: "THE EDITOR'S PICK",
+                ),
               ),
             ),
             if (constraints.maxWidth >= 900)
-              for (var index = 0; index < remainingPosts.length; index += 2)
+              for (var index = 0; index < gridPosts.length; index += 2)
                 Table(
                   columnWidths: const {
                     0: FlexColumnWidth(),
@@ -637,15 +651,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     TableRow(
                       children: [
                         _buildPostCard(
-                          remainingPosts[index],
+                          gridPosts[index],
                           postProvider,
                           authProvider,
                           desktopHeight: desktopCardHeight,
                         ),
                         const SizedBox.shrink(),
-                        index + 1 < remainingPosts.length
+                        index + 1 < gridPosts.length
                             ? _buildPostCard(
-                                remainingPosts[index + 1],
+                                gridPosts[index + 1],
                                 postProvider,
                                 authProvider,
                                 desktopHeight: desktopCardHeight,
@@ -656,11 +670,41 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 )
             else
-              for (final post in remainingPosts)
+              for (final post in gridPosts)
                 _buildPostCard(post, postProvider, authProvider),
           ],
         );
       },
+    );
+  }
+
+  /// "ISSUE NO. 3 · PRICE 50¢": the issue number is the story count.
+  String _issueLine(BuildContext context) {
+    // While filtering, the count is of matches, not the whole paper.
+    final total = context.select<PostProvider, int>(
+      (p) => p.hasActiveFilters ? 0 : p.totalCount,
+    );
+    return total > 0 ? 'ISSUE NO. $total · PRICE 50¢' : 'PRICE 50¢';
+  }
+
+  Widget _withInBrief(List<Map<String, dynamic>> brief, Widget lead) {
+    if (brief.isEmpty) return lead;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 3, child: lead),
+        const SizedBox(width: 28),
+        Expanded(
+          flex: 2,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: FadeUp(
+              delay: const Duration(milliseconds: 420),
+              child: BugleInBrief(posts: brief),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

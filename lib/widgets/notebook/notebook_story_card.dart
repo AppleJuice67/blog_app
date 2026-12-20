@@ -8,6 +8,7 @@ import '../../utils/read_time.dart';
 import '../../utils/server_time.dart';
 import '../owner_actions.dart';
 import '../full_image.dart';
+import '../read_badge.dart';
 import 'motion.dart';
 
 /// Tells a card's contents whether the pointer is over the card.
@@ -47,8 +48,12 @@ class NotebookCover extends StatelessWidget {
     required this.radius,
     this.height,
     this.aspectRatio,
+    this.postId,
     super.key,
   });
+
+  /// When set, a "Read" mark shows on stories this visitor has opened.
+  final int? postId;
 
   final String? imageUrl;
   final int seed;
@@ -105,6 +110,15 @@ class NotebookCover extends StatelessWidget {
         child: child,
       ),
     );
+    if (postId != null) {
+      child = Stack(
+        fit: StackFit.expand,
+        children: [
+          child,
+          Positioned(top: 12, left: 12, child: ReadBadge(postId: postId!)),
+        ],
+      );
+    }
     if (aspectRatio != null) {
       return AspectRatio(aspectRatio: aspectRatio!, child: child);
     }
@@ -282,6 +296,7 @@ class NotebookStoryCard extends StatelessWidget {
             child: NotebookCover(
               imageUrl: post['image_url'] as String?,
               seed: post['id'] as int,
+              postId: post['id'] as int,
               radius: 12,
               height: narrow ? 180 : 200,
             ),
@@ -353,6 +368,7 @@ class NotebookFeaturedCard extends StatelessWidget {
     final cover = NotebookCover(
       imageUrl: post['image_url'] as String?,
       seed: post['id'] as int,
+      postId: post['id'] as int,
       radius: 16,
       aspectRatio: wide ? null : 16 / 10,
       height: wide ? 380 : null,
