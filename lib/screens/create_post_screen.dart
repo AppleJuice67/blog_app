@@ -621,9 +621,60 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         children: [
           button('Sub-heading', Icons.title, '## '),
           button('Quote', Icons.format_quote, '> '),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: OutlinedButton.icon(
+              onPressed: _insertPhotoMarker,
+              icon: const Icon(Icons.image_outlined, size: 18),
+              label: const Text('Photo here'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: t.ink,
+                side: BorderSide(color: t.isNotebook ? t.hairline : t.ink),
+                shape: t.isNotebook
+                    ? RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      )
+                    : const RoundedRectangleBorder(),
+              ),
+            ),
+          ),
           Text('Put the cursor on a line, then tap.', style: t.caption),
+          SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Photos place themselves. To choose: [photo 2] puts photo 2 '
+                'there, [photo 2 side] sets it beside the next paragraph, and '
+                '[photos] makes a grid of the rest. (RL Notes layout)',
+                style: t.caption,
+              ),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  /// Puts a `[photo N]` line at the cursor, numbering photos in turn.
+  void _insertPhotoMarker() {
+    final text = contentController.text;
+    final sel = contentController.selection;
+    final at = (sel.isValid ? sel.start : text.length).clamp(0, text.length);
+    final used = RegExp(
+      r'\[\s*photo\s*\d+',
+      caseSensitive: false,
+    ).allMatches(text).length;
+    final total = existingImages.length + selectedImageBytes.length;
+    final marker = '[photo ${total == 0 ? 1 : used % total + 1}]';
+    final before = text.substring(0, at);
+    final after = text.substring(at);
+    final lead = before.isEmpty || before.endsWith('\n') ? '' : '\n';
+    final trail = after.startsWith('\n') ? '' : '\n';
+    final inserted = '$before$lead$marker';
+    contentController.value = TextEditingValue(
+      text: '$inserted$trail$after',
+      selection: TextSelection.collapsed(offset: inserted.length),
     );
   }
 
