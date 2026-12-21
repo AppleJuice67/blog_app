@@ -77,6 +77,17 @@ void main() {
     ].join('|').toLowerCase();
   }
 
+  testWidgets('Bugle text is ragged-right and ends with a square', (
+    tester,
+  ) async {
+    final shown = await render(tester, bugle, 1100);
+    expect(shown, contains('closing line. \u25a0'));
+    final aligns = tester
+        .widgetList<EditableText>(find.byType(EditableText))
+        .map((w) => w.textAlign);
+    expect(aligns, isNot(contains(TextAlign.justify)));
+  });
+
   for (final width in [1100.0, 390.0]) {
     testWidgets('Bugle follows [photo N] lines at ${width.toInt()}px', (
       tester,

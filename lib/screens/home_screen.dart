@@ -13,6 +13,7 @@ import '../providers/post_provider.dart';
 import '../widgets/bugle/bugle_button.dart';
 import '../widgets/bugle/bugle_eyebrow.dart';
 import '../widgets/bugle/bugle_footer.dart';
+import '../widgets/bugle/bugle_favourites.dart';
 import '../widgets/bugle/bugle_in_brief.dart';
 import '../widgets/bugle/bugle_nav_bar.dart';
 import '../widgets/bugle/bugle_story_cta.dart';
@@ -615,6 +616,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const BugleWebDivider(),
             _withInBrief(
               brief,
+              posts,
               FadeUp(
                 delay: const Duration(milliseconds: 340),
                 child: PostCard(
@@ -687,7 +689,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return total > 0 ? 'ISSUE NO. $total · PRICE 50¢' : 'PRICE 50¢';
   }
 
-  Widget _withInBrief(List<Map<String, dynamic>> brief, Widget lead) {
+  Widget _withInBrief(
+    List<Map<String, dynamic>> brief,
+    List<Map<String, dynamic>> all,
+    Widget lead,
+  ) {
     if (brief.isEmpty) return lead;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,7 +706,13 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.only(top: 10),
             child: FadeUp(
               delay: const Duration(milliseconds: 420),
-              child: BugleInBrief(posts: brief),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BugleInBrief(posts: brief),
+                  BugleFavourites(posts: all),
+                ],
+              ),
             ),
           ),
         ),

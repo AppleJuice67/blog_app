@@ -47,6 +47,7 @@ class BugleArticle extends StatelessWidget {
     final slot = hasSpread
         ? photoSlot(blocks, imageUrls.length)
         : blocks.length;
+    final endBlock = _lastParagraph(blocks);
     final before = blocks.take(slot).toList();
     final after = blocks.skip(slot).toList();
 
@@ -61,6 +62,7 @@ class BugleArticle extends StatelessWidget {
             twoColumns: twoColumns,
             leadIn: true,
             keys: keys,
+            endBlock: endBlock,
           ),
           if (hasSpread)
             _Spread(
@@ -72,6 +74,7 @@ class BugleArticle extends StatelessWidget {
             twoColumns: twoColumns,
             leadIn: false,
             keys: keys,
+            endBlock: endBlock,
           ),
         ],
       ),
@@ -87,6 +90,10 @@ class BugleArticle extends StatelessWidget {
       skip: lead ? const {0} : const {},
     );
     final twoColumns = MediaQuery.sizeOf(context).width >= 900;
+    final endBlock = _lastParagraph([
+      for (final p in pieces)
+        if (p.block case final b?) b,
+    ]);
     final keys = Map<StoryBlock, GlobalKey>.identity();
     var headings = 0;
     for (final p in pieces) {
@@ -111,6 +118,7 @@ class BugleArticle extends StatelessWidget {
               twoColumns: twoColumns,
               leadIn: firstRun,
               keys: keys,
+              endBlock: endBlock,
             ),
           );
           firstRun = false;
@@ -130,7 +138,11 @@ class BugleArticle extends StatelessWidget {
                 _SidePhoto(
                   urls: imageUrls,
                   index: p.photos.single,
-                  text: _BugleBlock(p.block!, justify: false, leadIn: firstRun),
+                  text: _BugleBlock(
+                    p.block!,
+                    leadIn: firstRun,
+                    endMark: identical(p.block, endBlock),
+                  ),
                 ),
               );
               firstRun = false;
@@ -149,18 +161,29 @@ class BugleArticle extends StatelessWidget {
   }
 }
 
+StoryBlock? _lastParagraph(List<StoryBlock> blocks) {
+  for (final b in blocks.reversed) {
+    if (b.type == StoryBlockType.paragraph) return b;
+  }
+  return null;
+}
+
 TextStyle _body(BuildContext context) => GoogleFonts.sourceSerif4(
-  fontSize: 17 * ReadingSize.scale.value,
-  height: 1.65,
+  fontSize: 18 * ReadingSize.scale.value,
+  height: 1.7,
   color: context.t.ink,
 );
 
+/// Story text. Paragraphs run in two balanced columns on wide screens;
+/// a heading or a quote ends the run and spans the page, so each section
+/// starts fresh and pull quotes sit across both columns.
 class _Columns extends StatelessWidget {
   const _Columns({
     required this.blocks,
     required this.twoColumns,
     required this.leadIn,
     required this.keys,
+    this.endBlock,
   });
 
   final List<StoryBlock> blocks;
@@ -168,44 +191,48 @@ class _Columns extends StatelessWidget {
   final bool leadIn;
   final Map<StoryBlock, GlobalKey> keys;
 
-  int _weight(StoryBlock b) => switch (b.type) {
-    StoryBlockType.paragraph => b.text.length,
-    StoryBlockType.heading => 120,
-    StoryBlockType.quote => b.text.length * 2 + 80,
-  };
+  /// The story's last paragraph, which gets the end mark.
+  final StoryBlock? endBlock;
 
-  @override
-  Widget build(BuildContext context) {
-    if (blocks.isEmpty) return const SizedBox.shrink();
+  // Letters, plus the gap and ragged last line every paragraph adds.
+  int _weight(StoryBlock b) => b.text.length + 70;
+
+  Widget _block(StoryBlock b, {bool lead = false}) => _BugleBlock(
+    b,
+    key: keys[b],
+    leadIn: lead,
+    endMark: identical(b, endBlock),
+  );
+
+  Widget _run(BuildContext context, List<StoryBlock> run, bool lead) {
     final t = context.t;
-
     Widget column(List<StoryBlock> items, {required bool first}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < items.length; i++)
-          _BugleBlock(
-            items[i],
-            key: keys[items[i]],
-            justify: twoColumns,
-            leadIn: leadIn && first && i == 0,
-          ),
+          _block(items[i], lead: lead && first && i == 0),
       ],
     );
 
-    if (!twoColumns || blocks.length < 2) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: column(blocks, first: true),
+    if (!twoColumns) return column(run, first: true);
+    if (run.length < 2) {
+      // One paragraph can't split; keep it at a readable column width.
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: column(run, first: true),
+        ),
       );
     }
 
     // Balance the two columns by how much text each holds.
-    final total = blocks.fold<int>(0, (s, b) => s + _weight(b));
+    final total = run.fold<int>(0, (s, b) => s + _weight(b));
     var running = 0;
     var split = 1;
     var best = total;
-    for (var i = 0; i < blocks.length - 1; i++) {
-      running += _weight(blocks[i]);
+    for (var i = 0; i < run.length - 1; i++) {
+      running += _weight(run[i]);
       final diff = (total - 2 * running).abs();
       if (diff < best) {
         best = diff;
@@ -213,21 +240,49 @@ class _Columns extends StatelessWidget {
       }
     }
 
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: column(run.sublist(0, split), first: true)),
+          Container(
+            width: 1,
+            margin: const EdgeInsets.symmetric(horizontal: 18),
+            color: t.ink,
+          ),
+          Expanded(child: column(run.sublist(split), first: false)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (blocks.isEmpty) return const SizedBox.shrink();
+    final children = <Widget>[];
+    final run = <StoryBlock>[];
+    var leadUsed = !leadIn;
+    void flush() {
+      if (run.isEmpty) return;
+      children.add(_run(context, List.of(run), !leadUsed));
+      leadUsed = true;
+      run.clear();
+    }
+
+    for (final b in blocks) {
+      if (b.type == StoryBlockType.paragraph) {
+        run.add(b);
+      } else {
+        flush();
+        children.add(_block(b));
+      }
+    }
+    flush();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: column(blocks.sublist(0, split), first: true)),
-            Container(
-              width: 1,
-              margin: const EdgeInsets.symmetric(horizontal: 14),
-              color: t.ink,
-            ),
-            Expanded(child: column(blocks.sublist(split), first: false)),
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
       ),
     );
   }
@@ -236,14 +291,16 @@ class _Columns extends StatelessWidget {
 class _BugleBlock extends StatelessWidget {
   const _BugleBlock(
     this.block, {
-    required this.justify,
     required this.leadIn,
+    this.endMark = false,
     super.key,
   });
 
   final StoryBlock block;
-  final bool justify;
   final bool leadIn;
+
+  /// Ends the paragraph with a small black square, as newspapers do.
+  final bool endMark;
 
   @override
   Widget build(BuildContext context) => ScrollReveal(child: _content(context));
@@ -252,14 +309,19 @@ class _BugleBlock extends StatelessWidget {
     final t = context.t;
     switch (block.type) {
       case StoryBlockType.heading:
-        return Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 8),
+        // Each section starts under a heavy rule, across the whole page.
+        return Container(
+          margin: const EdgeInsets.only(top: 18, bottom: 10),
+          padding: const EdgeInsets.only(top: 10),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.ink, width: 3)),
+          ),
           child: Semantics(
             header: true,
             child: SelectableText(
               block.text.toUpperCase(),
               style: t.display.copyWith(
-                fontSize: 26,
+                fontSize: 30,
                 height: 1.05,
                 color: t.accent,
               ),
@@ -268,8 +330,8 @@ class _BugleBlock extends StatelessWidget {
         );
       case StoryBlockType.quote:
         return Container(
-          margin: const EdgeInsets.symmetric(vertical: 12),
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          margin: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
           decoration: BoxDecoration(
             border: Border.symmetric(
               horizontal: BorderSide(color: t.ink, width: 2),
@@ -279,7 +341,7 @@ class _BugleBlock extends StatelessWidget {
             block.text.toUpperCase(),
             textAlign: TextAlign.center,
             style: t.display.copyWith(
-              fontSize: 30,
+              fontSize: 34,
               height: 1.05,
               color: t.accent,
             ),
@@ -287,35 +349,40 @@ class _BugleBlock extends StatelessWidget {
         );
       case StoryBlockType.paragraph:
         final style = _body(context);
-        final align = justify ? TextAlign.justify : TextAlign.start;
-        Widget text;
+        final spans = <InlineSpan>[];
         if (leadIn) {
           // First few words in the headline face, like a newspaper lead-in.
           final words = block.text.split(' ');
           final n = words.length < 5 ? words.length : 3;
           final head = words.take(n).join(' ');
           final rest = words.length > n ? ' ${words.skip(n).join(' ')}' : '';
-          text = SelectableText.rich(
+          spans.add(
             TextSpan(
-              children: [
-                TextSpan(
-                  text: head.toUpperCase(),
-                  style: t.display.copyWith(
-                    fontSize: 22,
-                    color: t.accent,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                TextSpan(text: rest),
-              ],
+              text: head.toUpperCase(),
+              style: t.display.copyWith(
+                fontSize: 22,
+                color: t.accent,
+                letterSpacing: 0.5,
+              ),
             ),
-            style: style,
-            textAlign: align,
           );
+          spans.add(TextSpan(text: rest));
         } else {
-          text = SelectableText(block.text, style: style, textAlign: align);
+          spans.add(TextSpan(text: block.text));
         }
-        return Padding(padding: const EdgeInsets.only(bottom: 14), child: text);
+        if (endMark) {
+          spans.add(
+            TextSpan(
+              text: ' \u25A0',
+              style: TextStyle(color: t.ink, fontWeight: FontWeight.w700),
+              semanticsLabel: '',
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: SelectableText.rich(TextSpan(children: spans), style: style),
+        );
     }
   }
 }

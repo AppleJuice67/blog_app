@@ -246,6 +246,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     children: [
                       _buildArticleHeader(post),
                       _buildArticle(post),
+                      _filedBy(post),
                       Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 960),
@@ -488,6 +489,39 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The newspaper sign-off under the story: who filed it, when, and where.
+  Widget _filedBy(Map<String, dynamic> post) {
+    final t = context.t;
+    final createdAt = post['created_at'] as String?;
+    final parts = [
+      'FILED BY ${(_authorName(post) ?? 'THE EDITOR').toUpperCase()}',
+      if (createdAt != null)
+        DateFormat(
+          'MMM d, yyyy',
+        ).format(parseServerTime(createdAt)).toUpperCase(),
+      if (displayCategories(post['category'] as String?) case final c?
+          when c.isNotEmpty)
+        c.toUpperCase(),
+    ];
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(top: 20),
+          padding: const EdgeInsets.only(top: 8),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.ink)),
+          ),
+          child: Text(
+            parts.join('  ·  '),
+            style: t.caption.copyWith(letterSpacing: 1.4),
           ),
         ),
       ),
