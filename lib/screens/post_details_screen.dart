@@ -271,7 +271,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                         const SizedBox(height: 32),
                         Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 720),
+                            constraints: const BoxConstraints(maxWidth: 960),
                             child: BugleRelatedStories(
                               posts: relatedPosts,
                               onTap: _openRelatedStory,

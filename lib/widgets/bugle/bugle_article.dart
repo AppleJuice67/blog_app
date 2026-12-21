@@ -370,7 +370,7 @@ class _BugleBlock extends StatelessWidget {
         if (endMark) {
           spans.add(
             TextSpan(
-              text: ' \u25A0',
+              text: '\u00A0\u25A0',
               style: TextStyle(color: t.ink, fontWeight: FontWeight.w700),
               semanticsLabel: '',
             ),

@@ -81,7 +81,7 @@ void main() {
     tester,
   ) async {
     final shown = await render(tester, bugle, 1100);
-    expect(shown, contains('closing line. \u25a0'));
+    expect(shown, contains('closing line.\u00a0\u25a0'));
     final aligns = tester
         .widgetList<EditableText>(find.byType(EditableText))
         .map((w) => w.textAlign);
