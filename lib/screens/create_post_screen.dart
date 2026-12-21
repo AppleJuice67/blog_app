@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../utils/story_blocks.dart';
 import '../utils/categories.dart';
 import '../widgets/category_picker.dart';
 import 'package:go_router/go_router.dart';
@@ -776,6 +777,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   /// and in the feed. The other photos keep their order.
   void _makeCover(int index) {
     if (index <= 0 || index >= selectedImages.length) return;
+    _remapPhotoLines((n) => afterMovingToFront(n, index + 1));
     setState(() {
       selectedImages = [
         selectedImages[index],
@@ -789,6 +791,42 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       ];
     });
   }
+
+  /// Keeps `[photo N]` lines in the story pointing at the same pictures.
+  void _remapPhotoLines(int? Function(int) map) {
+    final before = contentController.text;
+    final after = remapPhotoMarkers(before, map);
+    if (after != before) contentController.text = after;
+  }
+
+  void _dropPhotoMarker(int removed) =>
+      _remapPhotoLines((n) => afterRemoving(n, removed));
+
+  /// The photo's number, as used by `[photo N]` lines in the story.
+  Widget _photoNumber(int number) => Align(
+    alignment: Alignment.topLeft,
+    child: ExcludeSemantics(
+      child: Container(
+        margin: const EdgeInsets.all(4),
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.72),
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          '$number',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            height: 1,
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _buildSelectedCover() {
     return Column(
@@ -867,6 +905,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                             selectedImageBytes[index],
                             fit: BoxFit.cover,
                           ),
+                          _photoNumber(index + 1),
                           if (isCover)
                             Align(
                               alignment: Alignment.bottomCenter,
@@ -910,6 +949,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
     Widget thumb({
       required Widget image,
+      required int number,
       required bool isCover,
       required String label,
       required VoidCallback onRemove,
@@ -934,6 +974,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               fit: StackFit.expand,
               children: [
                 image,
+                _photoNumber(number),
                 if (isCover)
                   Align(
                     alignment: Alignment.bottomCenter,
@@ -988,9 +1029,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       for (final img in existingImages)
         thumb(
           image: Image.network(img['url'] as String, fit: BoxFit.cover),
+          number: position + 1,
           isCover: position++ == 0,
           label: 'Remove photo $position',
           onRemove: () => setState(() {
+            _dropPhotoMarker(existingImages.indexOf(img) + 1);
             existingImages.remove(img);
             removedImageIds.add(img['id'] as int);
           }),
@@ -998,9 +1041,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       for (var i = 0; i < selectedImageBytes.length; i++)
         thumb(
           image: Image.memory(selectedImageBytes[i], fit: BoxFit.cover),
+          number: position + 1,
           isCover: position++ == 0,
           label: 'Remove new photo ${i + 1}',
           onRemove: () => setState(() {
+            _dropPhotoMarker(existingImages.length + i + 1);
             selectedImages.removeAt(i);
             selectedImageBytes.removeAt(i);
           }),

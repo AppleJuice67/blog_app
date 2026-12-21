@@ -89,4 +89,20 @@ void main() {
       expect(plan.last.photos, [0, 2]);
     },
   );
+
+  test('removing a photo keeps every other line on the same picture', () {
+    const text = 'A.\n[photo 1]\nB.\n[photo 2 side]\nC.\n[photo 3]\n[photos]';
+    expect(
+      remapPhotoMarkers(text, (n) => afterRemoving(n, 2)),
+      'A.\n[photo 1]\nB.\nC.\n[photo 2]\n[photos]',
+    );
+  });
+
+  test('making photo 3 the cover renumbers the lines to match', () {
+    const text = '[photo 1]\nx\n[photo 3 side]\ny\n[photo 4]';
+    expect(
+      remapPhotoMarkers(text, (n) => afterMovingToFront(n, 3)),
+      '[photo 2]\nx\n[photo 1 side]\ny\n[photo 4]',
+    );
+  });
 }
