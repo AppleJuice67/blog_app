@@ -90,10 +90,7 @@ class BugleArticle extends StatelessWidget {
       skip: lead ? const {0} : const {},
     );
     final twoColumns = MediaQuery.sizeOf(context).width >= 900;
-    final endBlock = _lastParagraph([
-      for (final p in pieces)
-        if (p.block case final b?) b,
-    ]);
+    final endBlock = _lastParagraph([for (final p in pieces) ?p.block]);
     final keys = Map<StoryBlock, GlobalKey>.identity();
     var headings = 0;
     for (final p in pieces) {
