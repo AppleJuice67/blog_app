@@ -11,10 +11,14 @@ import '../gallery/photo_viewer.dart';
 import 'motion.dart';
 import 'rl_mark.dart';
 
+/// Widest the reading text grows. Wide photos and mosaics may use the full
+/// width the article is given, so they break out past the text.
+const double kStoryTextWidth = 700;
+
 /// The RL Notes reading column: a journal entry in a narrow serif column.
-/// Sub-headings and quotes come from `##` and `>` lines. Photos are placed by
-/// [photoSlot]: one photo sits inside the text, several form a taped polaroid
-/// row, so they never push the reading down.
+/// Sub-headings and quotes come from `##` and `>` lines. Photos are laid out
+/// by [planStory]: wide between paragraphs, beside a paragraph, or as a
+/// mosaic, either automatically or where `[photo N]` markers put them.
 class NotebookArticle extends StatelessWidget {
   const NotebookArticle({
     required this.content,
@@ -29,38 +33,62 @@ class NotebookArticle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blocks = parseStoryBlocks(content);
+    final pieces = planStory(content, imageUrls.length);
     var headings = 0;
-    final slot = photoSlot(blocks, imageUrls.length);
-
-    Widget photos() => imageUrls.length == 1
-        ? _Figure(url: imageUrls.first, urls: imageUrls)
-        : _PolaroidRow(urls: imageUrls);
-
-    final firstParagraph = blocks.indexWhere(
-      (b) => b.type == StoryBlockType.paragraph,
+    final firstParagraph = pieces.indexWhere(
+      (p) => p.block?.type == StoryBlockType.paragraph,
     );
 
-    return ValueListenableBuilder<double>(
-      valueListenable: ReadingSize.scale,
-      builder: (context, _, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < blocks.length; i++) ...[
+    Widget column(Widget child) => Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kStoryTextWidth),
+        // Full column width, so short lines stay left-aligned.
+        child: SizedBox(width: double.infinity, child: child),
+      ),
+    );
+
+    Widget piece(int i) {
+      final p = pieces[i];
+      switch (p.kind) {
+        case PieceKind.text:
+          final block = p.block!;
+          return column(
             _Block(
-              blocks[i],
+              block,
               dropCap: i == firstParagraph,
-              key: blocks[i].type == StoryBlockType.heading
+              key: block.type == StoryBlockType.heading
                   ? outline?.keyAt(headings++)
                   : null,
             ),
-            if (imageUrls.isNotEmpty && i + 1 == slot) photos(),
+          );
+        case PieceKind.wide:
+          return _WidePhoto(urls: imageUrls, index: p.photos.single);
+        case PieceKind.side:
+          return column(
+            _BesidePhoto(
+              urls: imageUrls,
+              index: p.photos.single,
+              text: _Block(p.block!, dropCap: i == firstParagraph),
+            ),
+          );
+        case PieceKind.mosaic:
+          return _Mosaic(urls: imageUrls, photos: p.photos);
+      }
+    }
+
+    return ValueListenableBuilder<double>(
+      valueListenable: ReadingSize.scale,
+      builder: (context, _, _) {
+        headings = 0;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < pieces.length; i++) piece(i),
+            const SizedBox(height: 24),
+            const Center(child: RlMark(size: 30)),
           ],
-          if (imageUrls.isNotEmpty && blocks.isEmpty) photos(),
-          const SizedBox(height: 24),
-          const Center(child: RlMark(size: 30)),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -159,204 +187,267 @@ class _Block extends StatelessWidget {
   }
 }
 
-TextStyle _hand(BuildContext context, {double size = 19}) => GoogleFonts.caveat(
-  fontSize: size,
-  fontWeight: FontWeight.w600,
-  color: context.t.muted,
+/// Opens the full-size viewer on [index] of the story's photos.
+Widget _tappable(
+  BuildContext context, {
+  required List<String> urls,
+  required int index,
+  required String label,
+  required Widget child,
+}) {
+  return Semantics(
+    button: true,
+    label: label,
+    child: MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () => showPhotoViewer(context, urls: urls, initialIndex: index),
+        child: ExcludeSemantics(child: child),
+      ),
+    ),
+  );
+}
+
+Widget _caption(BuildContext context, String text, {TextAlign? align}) =>
+    Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(text, textAlign: align, style: context.t.caption),
+    );
+
+Widget _broken(BuildContext context) => SizedBox(
+  height: 160,
+  child: Center(
+    child: Icon(Icons.broken_image_outlined, color: context.t.muted),
+  ),
 );
 
-/// One photo inside the text: shown in full on a soft tinted panel.
-class _Figure extends StatelessWidget {
-  const _Figure({required this.url, required this.urls});
+/// A: one photo between paragraphs, wider than the text. Shown whole; a
+/// soft panel fills the sides of tall photos.
+class _WidePhoto extends StatelessWidget {
+  const _WidePhoto({required this.urls, required this.index});
 
-  final String url;
   final List<String> urls;
+  final int index;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final wide = MediaQuery.sizeOf(context).width >= 700;
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 28),
-      child: Column(
-        children: [
-          Semantics(
-            button: true,
-            label: 'Open photo',
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () =>
-                    showPhotoViewer(context, urls: urls, initialIndex: 0),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: t.accentSoft,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 480),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: ExcludeSemantics(
-                          child: storyImage(
-                            url,
-                            fit: BoxFit.contain,
-                            frameBuilder: (context, child, frame, sync) =>
-                                frame == null && !sync
-                                ? const SizedBox(height: 260, width: 200)
-                                : child,
-                            errorBuilder: (_, _, _) => SizedBox(
-                              height: 160,
-                              child: Center(
-                                child: Icon(
-                                  Icons.broken_image_outlined,
-                                  color: t.muted,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+      padding: EdgeInsets.only(top: 8, bottom: wide ? 36 : 28),
+      child: ScrollReveal(
+        child: Column(
+          children: [
+            _tappable(
+              context,
+              urls: urls,
+              index: index,
+              label: 'Open photo ${index + 1} of ${urls.length}',
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: t.night ? t.surface : t.accentSoft,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: wide ? 560 : 420),
+                    child: storyImage(
+                      urls[index],
+                      fit: BoxFit.contain,
+                      frameBuilder: (context, child, frame, sync) =>
+                          frame == null && !sync
+                          ? const SizedBox(height: 320, width: double.infinity)
+                          : child,
+                      errorBuilder: (_, _, _) => _broken(context),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text('Photo 1 · tap to view full size', style: _hand(context)),
-        ],
+            _caption(context, 'Photo ${index + 1} · tap to enlarge'),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Several photos: up to three taped polaroids; a "+N" on the last one when
-/// there are more. Tapping any opens the full-size viewer.
-class _PolaroidRow extends StatelessWidget {
-  const _PolaroidRow({required this.urls});
+/// D: a photo next to the paragraph it belongs to. On narrow screens it
+/// drops below the paragraph instead.
+class _BesidePhoto extends StatelessWidget {
+  const _BesidePhoto({
+    required this.urls,
+    required this.index,
+    required this.text,
+  });
 
   final List<String> urls;
+  final int index;
+  final Widget text;
 
-  static const _tilt = [-0.026, 0.02, -0.011];
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    Widget photo(double maxHeight) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _tappable(
+          context,
+          urls: urls,
+          index: index,
+          label: 'Open photo ${index + 1} of ${urls.length}',
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: t.night ? t.surface : t.accentSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: storyImage(
+                  urls[index],
+                  fit: BoxFit.contain,
+                  frameBuilder: (context, child, frame, sync) =>
+                      frame == null && !sync
+                      ? const SizedBox(height: 220, width: double.infinity)
+                      : child,
+                  errorBuilder: (_, _, _) => _broken(context),
+                ),
+              ),
+            ),
+          ),
+        ),
+        _caption(context, 'Photo ${index + 1}'),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              text,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 28),
+                child: ScrollReveal(child: photo(380)),
+              ),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: text),
+            const SizedBox(width: 28),
+            SizedBox(
+              width: constraints.maxWidth * 0.4,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 24),
+                child: ScrollReveal(child: photo(420)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// B: several photos as one block: two side by side, or one large and two
+/// small, with "+N" on the last tile when there are more.
+class _Mosaic extends StatelessWidget {
+  const _Mosaic({required this.urls, required this.photos});
+
+  final List<String> urls;
+  final List<int> photos;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    final shown = urls.length > 3 ? 3 : urls.length;
-    final extra = urls.length - shown;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 22),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < shown; i++) ...[
-            if (i > 0) SizedBox(width: narrow ? 8 : 16),
-            Expanded(
-              child: Transform.rotate(
-                angle: _tilt[i],
-                child: Semantics(
-                  button: true,
-                  label: i == shown - 1 && extra > 0
-                      ? 'Open photo viewer, $extra more photos'
-                      : 'Open photo ${i + 1} of ${urls.length}',
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () =>
-                          showPhotoViewer(context, urls: urls, initialIndex: i),
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            padding: EdgeInsets.fromLTRB(
-                              narrow ? 5 : 8,
-                              narrow ? 5 : 8,
-                              narrow ? 5 : 8,
-                              2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: t.night ? t.surface : Colors.white,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: t.hairline),
-                              boxShadow: t.cardShadow,
-                            ),
-                            child: ExcludeSemantics(
-                              child: Column(
-                                children: [
-                                  AspectRatio(
-                                    aspectRatio: 1,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(3),
-                                      child: Stack(
-                                        fit: StackFit.expand,
-                                        children: [
-                                          FullImage(
-                                            url: urls[i],
-                                            background: t.accentSoft,
-                                          ),
-                                          if (i == shown - 1 && extra > 0)
-                                            ColoredBox(
-                                              color: Colors.black.withValues(
-                                                alpha: 0.55,
-                                              ),
-                                              child: Center(
-                                                child: Text(
-                                                  '+$extra',
-                                                  style: t.headline.copyWith(
-                                                    fontSize: 28,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Text(
-                                      'Photo ${i + 1}',
-                                      style: _hand(
-                                        context,
-                                        size: narrow ? 15 : 18,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            top: -8,
-                            left: 0,
-                            right: 0,
-                            child: Center(
-                              child: Transform.rotate(
-                                angle: -0.05,
-                                child: Container(
-                                  width: 44,
-                                  height: 14,
-                                  color: const Color(
-                                    0xFFF5D44A,
-                                  ).withValues(alpha: 0.75),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+    final gap = narrow ? 6.0 : 8.0;
+    final shown = photos.length > 3 ? 3 : photos.length;
+    final more = photos.length - shown;
+
+    Widget tile(int slot) {
+      final index = photos[slot];
+      final last = slot == shown - 1 && more > 0;
+      return _tappable(
+        context,
+        urls: urls,
+        index: index,
+        label: last
+            ? 'Open photo viewer, $more more photos'
+            : 'Open photo ${index + 1} of ${urls.length}',
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              FullImage(
+                url: urls[index],
+                background: t.night ? t.surface : t.accentSoft,
+              ),
+              if (last)
+                ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  child: Center(
+                    child: Text(
+                      '+$more',
+                      style: t.headline.copyWith(
+                        fontSize: narrow ? 24 : 30,
+                        color: Colors.white,
                       ),
                     ),
                   ),
                 ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final Widget grid = shown == 2
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: tile(0)),
+              SizedBox(width: gap),
+              Expanded(child: tile(1)),
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 2, child: tile(0)),
+              SizedBox(width: gap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: tile(1)),
+                    SizedBox(height: gap),
+                    Expanded(child: tile(2)),
+                  ],
+                ),
               ),
-            ),
+            ],
+          );
+
+    return Padding(
+      padding: EdgeInsets.only(top: 8, bottom: narrow ? 28 : 36),
+      child: ScrollReveal(
+        child: Column(
+          children: [
+            AspectRatio(aspectRatio: narrow ? 4 / 3 : 16 / 9, child: grid),
+            _caption(context, '${photos.length} photos · tap any to view'),
           ],
-        ],
+        ),
       ),
     );
   }

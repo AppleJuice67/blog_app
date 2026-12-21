@@ -151,7 +151,8 @@ class NotebookStoryView extends StatelessWidget {
         ),
         Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 700 + margin * 2),
+            // Wider than the text, so wide photos and mosaics can break out.
+            constraints: BoxConstraints(maxWidth: 960 + margin * 2),
             child: Padding(
               padding: EdgeInsets.fromLTRB(margin, wide ? 36 : 24, margin, 24),
               child: NotebookArticle(
