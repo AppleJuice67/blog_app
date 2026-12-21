@@ -277,3 +277,37 @@ List<StoryPiece> _autoPlan(List<StoryBlock> blocks, int photoCount) {
     ?atEnd,
   ];
 }
+
+/// Rewrites `[photo N]` lines after photos are removed or reordered, so each
+/// line still points at the same picture. [map] gets the old number (1-based)
+/// and returns the new one, or null when that photo is gone (its line is
+/// dropped). `[photos]` lines are left as they are.
+String remapPhotoMarkers(String content, int? Function(int number) map) {
+  final out = <String>[];
+  for (final line in content.split('\n')) {
+    final match = _photoMarker.firstMatch(line.trim());
+    final number = match?.group(1);
+    if (number == null) {
+      out.add(line);
+      continue;
+    }
+    final next = map(int.parse(number));
+    if (next == null) continue;
+    out.add('[photo $next${match!.group(2) != null ? ' side' : ''}]');
+  }
+  return out.join('\n');
+}
+
+/// New number for photo [number] after photo [removed] is taken out.
+int? afterRemoving(int number, int removed) => number == removed
+    ? null
+    : number > removed
+    ? number - 1
+    : number;
+
+/// New number for photo [number] after photo [moved] becomes the first one.
+int afterMovingToFront(int number, int moved) => number == moved
+    ? 1
+    : number < moved
+    ? number + 1
+    : number;
