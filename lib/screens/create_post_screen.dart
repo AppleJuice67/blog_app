@@ -647,7 +647,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               child: Text(
                 'Photos place themselves. To choose: [photo 2] puts photo 2 '
                 'there, [photo 2 side] sets it beside the next paragraph, and '
-                '[photos] makes a grid of the rest. (RL Notes layout)',
+                '[photos] makes a grid of the rest. Works in both themes; in '
+                'the Bugle, photo 1 leads at the top unless you place it.',
                 style: t.caption,
               ),
             ),

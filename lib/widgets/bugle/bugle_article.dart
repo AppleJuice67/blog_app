@@ -12,7 +12,10 @@ import 'bugle_eyebrow.dart';
 
 /// The Bugle reading layout: a newspaper article. Text runs in two columns on
 /// wide screens, a lead photo sits under the byline, and extra photos form a
-/// numbered "photo spread" between the columns.
+/// numbered "photo spread" between the columns. When the author places
+/// photos with `[photo N]` lines, they appear there instead: full width,
+/// set beside a paragraph, or as the spread (`[photos]`). Photo 1 still leads
+/// at the top unless the author placed it.
 class BugleArticle extends StatelessWidget {
   const BugleArticle({
     required this.content,
@@ -27,6 +30,9 @@ class BugleArticle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (imageUrls.isNotEmpty && hasPhotoMarkers(content)) {
+      return _placed(context);
+    }
     final blocks = parseStoryBlocks(content);
     final keys = Map<StoryBlock, GlobalKey>.identity();
     var headings = 0;
@@ -56,7 +62,11 @@ class BugleArticle extends StatelessWidget {
             leadIn: true,
             keys: keys,
           ),
-          if (hasSpread) _Spread(urls: imageUrls),
+          if (hasSpread)
+            _Spread(
+              urls: imageUrls,
+              photos: [for (var i = 1; i < imageUrls.length; i++) i],
+            ),
           _Columns(
             blocks: after,
             twoColumns: twoColumns,
@@ -65,6 +75,76 @@ class BugleArticle extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// The layout when the author placed photos by hand.
+  Widget _placed(BuildContext context) {
+    final lead = !placedPhotos(content).contains(0);
+    final pieces = planStory(
+      content,
+      imageUrls.length,
+      skip: lead ? const {0} : const {},
+    );
+    final twoColumns = MediaQuery.sizeOf(context).width >= 900;
+    final keys = Map<StoryBlock, GlobalKey>.identity();
+    var headings = 0;
+    for (final p in pieces) {
+      final b = p.block;
+      if (p.kind == PieceKind.text && b?.type == StoryBlockType.heading) {
+        final k = outline?.keyAt(headings++);
+        if (k != null) keys[b!] = k;
+      }
+    }
+
+    return ValueListenableBuilder<double>(
+      valueListenable: ReadingSize.scale,
+      builder: (context, _, _) {
+        final children = <Widget>[if (lead) _LeadPhoto(urls: imageUrls)];
+        final run = <StoryBlock>[];
+        var firstRun = true;
+        void flush() {
+          if (run.isEmpty) return;
+          children.add(
+            _Columns(
+              blocks: List.of(run),
+              twoColumns: twoColumns,
+              leadIn: firstRun,
+              keys: keys,
+            ),
+          );
+          firstRun = false;
+          run.clear();
+        }
+
+        for (final p in pieces) {
+          switch (p.kind) {
+            case PieceKind.text:
+              run.add(p.block!);
+            case PieceKind.wide:
+              flush();
+              children.add(_WidePhoto(urls: imageUrls, index: p.photos.single));
+            case PieceKind.side:
+              flush();
+              children.add(
+                _SidePhoto(
+                  urls: imageUrls,
+                  index: p.photos.single,
+                  text: _BugleBlock(p.block!, justify: false, leadIn: firstRun),
+                ),
+              );
+              firstRun = false;
+            case PieceKind.mosaic:
+              flush();
+              children.add(_Spread(urls: imageUrls, photos: p.photos));
+          }
+        }
+        flush();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        );
+      },
     );
   }
 }
@@ -303,17 +383,19 @@ class _LeadPhoto extends StatelessWidget {
 /// Photos after the first: numbered figures with hard shadows, up to three,
 /// with a "+N" on the last when there are more.
 class _Spread extends StatelessWidget {
-  const _Spread({required this.urls});
+  const _Spread({required this.urls, required this.photos});
 
   final List<String> urls;
+
+  /// Which photos (0-based) to show, in order.
+  final List<int> photos;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    final extraUrls = urls.length - 1;
-    final shown = extraUrls > 3 ? 3 : extraUrls;
-    final more = extraUrls - shown;
+    final shown = photos.length > 3 ? 3 : photos.length;
+    final more = photos.length - shown;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 14),
@@ -338,7 +420,7 @@ class _Spread extends StatelessWidget {
                   Expanded(
                     child: _Figure(
                       urls: urls,
-                      index: i + 1,
+                      index: photos[i],
                       more: i == shown - 1 ? more : 0,
                     ),
                   ),
@@ -423,6 +505,136 @@ class _Figure extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Hard-shadowed newspaper frame around a photo, with its caption bar.
+Widget _framed(
+  BuildContext context, {
+  required List<String> urls,
+  required int index,
+  required double height,
+  required String caption,
+}) {
+  final t = context.t;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(
+        button: true,
+        label: 'Open photo ${index + 1} of ${urls.length}',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: () =>
+                showPhotoViewer(context, urls: urls, initialIndex: index),
+            child: Container(
+              height: height,
+              margin: const EdgeInsets.only(right: 4),
+              decoration: BoxDecoration(
+                border: Border.all(color: t.ink, width: 2),
+                boxShadow: [
+                  BoxShadow(color: t.ink, offset: const Offset(4, 4)),
+                ],
+              ),
+              child: ExcludeSemantics(
+                child: FullImage(
+                  url: urls[index],
+                  background: t.night ? t.surface : Colors.grey.shade200,
+                  onError: () => Center(
+                    child: Icon(Icons.broken_image_outlined, color: t.ink),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.only(top: 5),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: t.ink)),
+        ),
+        child: Text(caption, style: t.caption.copyWith(letterSpacing: 1.2)),
+      ),
+    ],
+  );
+}
+
+/// `[photo N]`: a photo across the full page, between runs of text.
+class _WidePhoto extends StatelessWidget {
+  const _WidePhoto({required this.urls, required this.index});
+
+  final List<String> urls;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: ScrollReveal(
+        child: _framed(
+          context,
+          urls: urls,
+          index: index,
+          height: wide ? 440 : 280,
+          caption: 'PHOTO ${index + 1}. TAP TO ENLARGE.',
+        ),
+      ),
+    );
+  }
+}
+
+/// `[photo N side]`: a column photo set beside its paragraph. On narrow
+/// screens it sits under the paragraph instead.
+class _SidePhoto extends StatelessWidget {
+  const _SidePhoto({
+    required this.urls,
+    required this.index,
+    required this.text,
+  });
+
+  final List<String> urls;
+  final int index;
+  final Widget text;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final photo = ScrollReveal(
+          child: _framed(
+            context,
+            urls: urls,
+            index: index,
+            height: constraints.maxWidth < 560 ? 240 : 260,
+            caption: 'PHOTO ${index + 1}.',
+          ),
+        );
+        if (constraints.maxWidth < 560) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [text, const SizedBox(height: 4), photo],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: text),
+              const SizedBox(width: 20),
+              SizedBox(width: constraints.maxWidth * 0.38, child: photo),
+            ],
+          ),
+        );
+      },
     );
   }
 }
