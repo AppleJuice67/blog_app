@@ -94,6 +94,16 @@ final _photoMarker = RegExp(
 
 bool isPhotoMarker(String line) => _photoMarker.hasMatch(line.trim());
 
+/// Whether the author placed any photo by hand.
+bool hasPhotoMarkers(String content) => content.split('\n').any(isPhotoMarker);
+
+/// Photos (0-based) placed by a numbered `[photo N]` line.
+Set<int> placedPhotos(String content) => {
+  for (final line in content.split('\n'))
+    if (_photoMarker.firstMatch(line.trim())?.group(1) case final n?)
+      int.parse(n) - 1,
+};
+
 /// How a piece of the story is shown.
 ///  - [text]: a heading, quote or paragraph.
 ///  - [wide]: one photo, wider than the text.
@@ -152,7 +162,14 @@ StoryPiece _group(List<int> photos) => photos.length == 1
 /// With markers, the author decides: `[photo 2]` puts photo 2 there (wide),
 /// `[photo 2 side]` puts it beside the next paragraph, and `[photos]` puts a
 /// mosaic of every photo not placed by number. Photos left over go at the end.
-List<StoryPiece> planStory(String content, int photoCount) {
+///
+/// Photos in [skip] are shown elsewhere by the caller (the Bugle's lead
+/// photo), so they are left out of `[photos]` and of the leftovers.
+List<StoryPiece> planStory(
+  String content,
+  int photoCount, {
+  Set<int> skip = const {},
+}) {
   final entries = <Object>[];
   final buffer = <String>[];
   void flush() {
@@ -181,10 +198,14 @@ List<StoryPiece> planStory(String content, int photoCount) {
   final blocks = entries.whereType<StoryBlock>().toList();
   if (photoCount <= 0) return [for (final b in blocks) StoryPiece.text(b)];
   if (!entries.any((e) => e is _Marker)) return _autoPlan(blocks, photoCount);
-  return _markedPlan(entries, photoCount);
+  return _markedPlan(entries, photoCount, skip);
 }
 
-List<StoryPiece> _markedPlan(List<Object> entries, int photoCount) {
+List<StoryPiece> _markedPlan(
+  List<Object> entries,
+  int photoCount,
+  Set<int> skip,
+) {
   final markers = entries.whereType<_Marker>();
   final numbered = {
     for (final m in markers)
@@ -192,7 +213,7 @@ List<StoryPiece> _markedPlan(List<Object> entries, int photoCount) {
   };
   final rest = [
     for (var i = 0; i < photoCount; i++)
-      if (!numbered.contains(i)) i,
+      if (!numbered.contains(i) && !skip.contains(i)) i,
   ];
   final pieces = <StoryPiece>[];
   final placed = <int>{};
